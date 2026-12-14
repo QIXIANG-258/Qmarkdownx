@@ -1,7 +1,7 @@
 import type { BuiltinModuleEntry, PresetProfile } from '../kernel/types';
 
 /**
- * 12 个官方可插拔模块注册表：
+ * 13 个官方可插拔模块注册表：
  * 每个模块使用动态 import() 懒加载 —— 未启用时不会下载、不解析、不占任何内存或 UI。
  */
 export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
@@ -148,6 +148,18 @@ export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
       weightHint: '按需压缩与导出'
     },
     load: () => import('./imagesExport')
+  },
+  {
+    manifest: {
+      id: 'fim-copilot',
+      name: 'FIM 语法补全（AI）',
+      version: '1.0.0',
+      author: 'Qmarkdownx Core',
+      description: '运行自训 Qmarkdownx-FIM-0.5B（4-bit ONNX）在浏览器 WebGPU / WASM 中离线实现光标级幽灵字补全，亦支持本机 Ollama。',
+      category: 'writing',
+      weightHint: '按需载入 0.5B 模型 (~730 MB)'
+    },
+    load: () => import('./fimCopilot')
   }
 ];
 
@@ -198,6 +210,6 @@ export const PRESET_PROFILES: PresetProfile[] = [
       '首次打开会按需拉取 KaTeX 与代码高亮等扩展包（增加约 100 KB gzip 流量）',
       '界面入口比极简档更丰富，视觉上略多几处控件'
     ],
-    modules: BUILTIN_MODULES.map((m) => m.manifest.id)
+    modules: BUILTIN_MODULES.filter((m) => m.manifest.id !== 'fim-copilot').map((m) => m.manifest.id)
   }
 ];
