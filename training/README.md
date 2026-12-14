@@ -19,6 +19,7 @@
 | `data/eval_prompts.jsonl` | 30 题固定 Markdown FIM 评测基准（入库保留，用于 Before vs After 同屏对比） |
 | `qmarkdownx_fim_colab.ipynb` | Google Colab 端到端训练笔记本（T4 / L4 / A100 自适配、Target-Only Loss Masking、LoRA 微调、30 题对比、ONNX / GGUF 导出） |
 | `qmarkdownx_quantize_pack.ipynb` | 一键多量化打包笔记本（无需重训，直接拉取 HF 母版打包 `Q4_K_M.gguf`、`Q8_0.gguf`、`Modelfile` 与小体积 `model_q4f16.onnx` 并补传回 HF） |
+| `HF_MODEL_CARD.md` | Hugging Face 开源模型卡片（可直接复制为 `QIXIANG-259/Qmarkdownx-FIM-0.5B` 仓库根目录的 `README.md`） |
 
 ---
 
