@@ -1,0 +1,30 @@
+{"id": "eval_01", "kind": "table_sep", "prefix": "## 方案对比\n\n| 方案 | 体积 | 离线可用 |\n", "suffix": "\n| WebGPU | 340 MB | 是 |", "expected_hint": "| --- | --- | --- |"}
+{"id": "eval_02", "kind": "table_sep", "prefix": "| 参数名 | 类型 | 默认值 | 说明 |\n", "suffix": "", "expected_hint": "| --- | --- | --- | --- |"}
+{"id": "eval_03", "kind": "table_cell", "prefix": "| 快捷键 | 功能 |\n| --- | --- |\n| `Ctrl + S` | 保存文档 |\n| `Ctrl + B` | ", "suffix": " |\n| `Ctrl + I` | 斜体 |", "expected_hint": "加粗 / 切换加粗"}
+{"id": "eval_04", "kind": "table_cell", "prefix": "| 模式 | 特点 |\n| --- | --- |\n| 写作模式 | 单栏实时渲染 |\n| 源码模式 | ", "suffix": " |", "expected_hint": "显示原始 Markdown 源码"}
+{"id": "eval_05", "kind": "table_row", "prefix": "| 格式 | 扩展名 | 用途 |\n| --- | --- | --- |\n| Markdown | `.md` | 写作源码 |\n| HTML | `.html` | 网页发布 |\n", "suffix": "", "expected_hint": "| PDF | `.pdf` | 打印归档 |"}
+{"id": "eval_06", "kind": "table_cell", "prefix": "| 指标 | 数值 |\n| --- | --- |\n| CPU | Intel i7 |\n| GPU | ", "suffix": " |\n| 显存 | 8 GB |", "expected_hint": "RTX 4060 等显卡型号"}
+{"id": "eval_07", "kind": "math_inline", "prefix": "欧拉公式将三角函数与指数函数相连：$e^{ix} = ", "suffix": "$。", "expected_hint": "\\cos x + i\\sin x"}
+{"id": "eval_08", "kind": "math_block", "prefix": "一元二次方程 $ax^2+bx+c=0$ 的求根公式为：\n\n$$\nx = ", "suffix": "\n$$", "expected_hint": "\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}"}
+{"id": "eval_09", "kind": "math_inline", "prefix": "在直角三角形中，勾股定理表示为 $a^2 + b^2 = ", "suffix": "$。", "expected_hint": "c^2"}
+{"id": "eval_10", "kind": "math_block", "prefix": "均方误差（MSE）损失函数：\n\n$$\n\\mathrm{MSE} = \\frac{1}{n} \\sum_{i=1}^{n} ", "suffix": "\n$$", "expected_hint": "(y_i - \\hat{y}_i)^2"}
+{"id": "eval_11", "kind": "math_inline", "prefix": "矩阵乘法满足结合律 $(AB)C = ", "suffix": "$，但不满足交换律。", "expected_hint": "A(BC)"}
+{"id": "eval_12", "kind": "math_close", "prefix": "方差定义如下：\n\n$$\n\\mathrm{Var}(X) = E[(X - \\mu)^2]\n", "suffix": "\n\n其中 $\\mu$ 表示期望。", "expected_hint": "$$"}
+{"id": "eval_13", "kind": "code_close", "prefix": "安装依赖并启动开发服务器：\n\n```bash\nnpm install\nnpm run dev\n", "suffix": "\n\n浏览器打开 localhost 即可预览。", "expected_hint": "```"}
+{"id": "eval_14", "kind": "code_lang", "prefix": "下面是一个简单的 Python 函数：\n\n```", "suffix": "\ndef add(a, b):\n    return a + b\n```", "expected_hint": "python"}
+{"id": "eval_15", "kind": "code_lang", "prefix": "在配置中添加如下 JSON 字段：\n\n```", "suffix": "\n{\n  \"enabled\": true\n}\n```", "expected_hint": "json"}
+{"id": "eval_16", "kind": "link", "prefix": "更多细节请查看项目主页 [GitHub 仓库](", "suffix": ") 或提交 Issue。", "expected_hint": "https://github.com/..."}
+{"id": "eval_17", "kind": "frontmatter", "prefix": "---\ntitle: Qmarkdownx 快速上手\ndate: 2026-12-14\n", "suffix": "\n---\n\n# Qmarkdownx 快速上手", "expected_hint": "tags / author / summary 字段"}
+{"id": "eval_18", "kind": "task_list", "prefix": "## 本周计划\n\n- [x] 完成需求调研\n- [x] 搭建核心架构\n- [ ] ", "suffix": "\n- [ ] 发布 v1.0 版本", "expected_hint": "编写测试 / 完善文档"}
+{"id": "eval_19", "kind": "heading", "prefix": "# 轻量级编辑器设计笔记\n\n本文探讨如何在浏览器中实现低延迟的实时渲染体验。\n\n## ", "suffix": "\n\n我们将核心编辑器与外围功能彻底解耦，所有重型依赖均按需懒加载。", "expected_hint": "微内核与模块化架构"}
+{"id": "eval_20", "kind": "blockquote", "prefix": "在编写技术文档时，清晰比炫技更重要：\n\n> **提示**：", "suffix": "\n\n接下来我们看具体配置步骤。", "expected_hint": "贴合上下文的精炼中文提示"}
+{"id": "eval_21", "kind": "prose", "prefix": "Markdown 之所以容易出现裂图，主要是因为", "suffix": "，一旦文件移动或外链失效就无法正常显示。", "expected_hint": "图片仅以路径或外链形式引用"}
+{"id": "eval_22", "kind": "prose", "prefix": "使用 LoRA 进行微调时，只需训练少量低秩适配参数，因此", "suffix": "，非常适合在消费级显卡上快速实验。", "expected_hint": "显存占用大幅降低 / 训练速度更快"}
+{"id": "eval_23", "kind": "list_item", "prefix": "优秀的 README 通常包含以下几个部分：\n\n1. 项目简介与核心特性\n2. 快速安装与运行步骤\n3. ", "suffix": "\n4. 开源协议与致谢", "expected_hint": "配置说明 / 贡献指南 / 示例用法"}
+{"id": "eval_24", "kind": "prose", "prefix": "在 GIS 制图过程中，如果发现两个图层完全叠不到一起，第一步应该", "suffix": "，再决定是否需要重新投影。", "expected_hint": "检查两者的坐标系（CRS）是否一致"}
+{"id": "eval_25", "kind": "prose_en", "prefix": "To install the dependencies and start the development server, run `npm install` followed by ", "suffix": " in your terminal.", "expected_hint": "`npm run dev`"}
+{"id": "eval_26", "kind": "heading_en", "prefix": "# Qmarkdownx\n\nAn open-source, modular Markdown writer.\n\n## ", "suffix": "\n\n```bash\nnpm install\nnpm run build\n```", "expected_hint": "Getting Started / Quick Start"}
+{"id": "eval_27", "kind": "table_en", "prefix": "| Command | Description |\n| --- | --- |\n| `npm run dev` | Start local dev server |\n| `npm run build` | ", "suffix": " |", "expected_hint": "Build production bundle"}
+{"id": "eval_28", "kind": "code_inline", "prefix": "You can enable safe mode by appending ", "suffix": " to the URL to skip all third-party modules.", "expected_hint": "`?safe=1`"}
+{"id": "eval_29", "kind": "list_en", "prefix": "## Key Features\n\n- Single-pane live preview without split-screen clutter\n- ", "suffix": "\n- MIT licensed and open to community plugins", "expected_hint": "Lazy-loaded modular architecture / Custom themes"}
+{"id": "eval_30", "kind": "yaml_en", "prefix": "---\ntitle: Module SDK Guide\nversion: 0.2.0\n", "suffix": "\n---\n\n# Module SDK Guide", "expected_hint": "license: MIT / author / description"}

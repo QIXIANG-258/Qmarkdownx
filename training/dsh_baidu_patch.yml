@@ -1,0 +1,10 @@
+# Non-secret dsh headless patch overlay: enables dsh's built-in local credentials plugin
+# and selects the user's configured Baidu Qianfan DeepSeek4.1flash-1017 model with fast low reasoning.
+- id: credentials
+  disabled: false
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config:
+    provider: baidu
+    model: deepseek-v4.1-flash-1017
+    reasoningEffort: low
