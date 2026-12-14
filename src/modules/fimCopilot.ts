@@ -129,7 +129,7 @@ const FIM_STYLE = `
   position: fixed;
   right: 14px;
   bottom: 38px;
-  width: 312px;
+  width: 332px;
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid var(--qmx-border, rgba(128,128,128,0.22));

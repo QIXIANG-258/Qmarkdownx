@@ -7,9 +7,9 @@
 
 - **极致轻量的裸核本体**：只保留最纯粹的单栏实时渲染写作 + 打开/保存本地 `.md` + 源码切换（`Ctrl+/`）+ 模块宿主。没有任何模块注册到侧栏或状态栏时，这些区域**直接隐身不渲染**；未启用的重型能力（如 KaTeX 公式、多语言代码高亮、阅读模式渲染器）**不会被浏览器下载也不会占用内存**。
 - **首次打开由你决定**：首次启动会弹出透明的初始方案选择页，把 **极简裸核（0 模块）/ 轻量写作（4 模块）/ 全功能工坊（12 模块）** 的**优势与取舍**摊开讲清楚，也支持逐个自由勾选。
-- **12 个官方懒加载模块（随开随关、彻底热卸载）**：
+- **13 个官方懒加载模块（随开随关、彻底热卸载）**：
   - **阅读与导航**：`标题大纲`、`纯净阅读模式 (Ctrl+E)`
-  - **写作增强**：`字数与阅读时长`、`打字机与专注模式`、`命令面板 (Ctrl+K) 与模板片段`
+  - **写作增强**：`字数与阅读时长`、`打字机与专注模式`、`命令面板 (Ctrl+K) 与模板片段`、`FIM 语法补全（AI，按需在浏览器 WebGPU / WASM 运行自训 4-bit 模型 Qmarkdownx-FIM-0.5B 或连接本机 Ollama）`
   - **扩展语法**：`YAML 头部属性卡`、`GFM 表格实时预览`、`LaTeX 数学公式 (KaTeX)`、`多语言代码高亮`
   - **外观定制**：`主题与排版定制（4 主题 + JSON 主题包 + 实时自定义 CSS）`
   - **文件与导出**：`本地文件夹工作区`、`图片托管与导出（自动 WebP 压缩存本地/自定义 R2·PicGo 图床 Webhook + 防裂图检查 + HTML/PDF 导出）`
@@ -32,6 +32,7 @@ npm run preview  # 本地预览生产构建
 
 - 模块开发完整手册：[docs/MODULE_SDK.md](docs/MODULE_SDK.md)
 - CSS 变量与主题定制：[docs/CUSTOMIZATION.md](docs/CUSTOMIZATION.md)
+- 自训 FIM 补全模型（语料流水线 & Colab 笔记本）：[training/README.md](training/README.md) · [Hugging Face 模型仓库](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B)
 - 第三方示范模块：[examples/modules/](examples/modules/)
 
 ## 桌面端演进路线（Route C）

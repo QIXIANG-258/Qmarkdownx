@@ -35,9 +35,9 @@ export type WorkerOutMsg =
   | { type: 'error'; reqId?: number; message: string };
 
 const DEFAULT_TF_CDN =
-  'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.web.min.js';
+  'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js';
 const FALLBACK_TF_CDN =
-  'https://unpkg.com/@huggingface/transformers@3.8.1/dist/transformers.web.min.js';
+  'https://unpkg.com/@huggingface/transformers@3.8.1/dist/transformers.min.js';
 
 const FIM_PREFIX = '<|fim_prefix|>';
 const FIM_SUFFIX = '<|fim_suffix|>';
