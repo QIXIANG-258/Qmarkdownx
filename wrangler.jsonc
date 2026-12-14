@@ -1,0 +1,25 @@
+// Cloudflare Workers Assets 配置 —— Qmarkdownx (https://qmarkdownx.qxtime.dev/)
+// 纯静态前端构建产物（Vite 构建输出至 ./dist），配合 Cloudflare Workers Builds 自动部署。
+{
+  "name": "qxt1me-qmarkdownx",
+  "compatibility_date": "2026-12-14",
+
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+
+  "workers_dev": true,
+  "preview_urls": true,
+
+  "routes": [
+    { "pattern": "qmarkdownx.qxtime.dev", "custom_domain": true }
+  ]
+}

@@ -1,0 +1,33 @@
+# 响应头（Cloudflare Workers Assets 语法）
+# 遵循站群两条铁律：
+#   ① 各规则的路径集合互不重叠
+#   ② /* 兜底段只放安全头、绝不放 Cache-Control
+#
+# Qmarkdownx 特殊策略说明：
+#   - script-src 放行 blob:（本地/粘贴第三方 ES Module 热加载）与 https:（远程 ESM 模块 URL 与 CF Analytics）
+#   - img-src 放行 data: blob: https:（用户 Markdown 中的任意网络图片、WebP 内嵌图、本地文件夹 ObjectURL）
+#   - connect-src 放行 https:（用户自定义图床 Webhook 如 R2/PicGo、远程模块拉取）
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self' blob: https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self' https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'
+
+# Vite 构建产物均带内容哈希，可安全给一年 immutable 长缓存
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon.svg
+  Cache-Control: public, max-age=604800
+
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600
+  Content-Type: application/manifest+json
+
+/robots.txt
+  Cache-Control: public, max-age=3600
