@@ -1,0 +1,42 @@
+/* ==========================================================================
+ * Qmarkdownx — Open Design Tokens
+ * 任何人都可以在「外观与自定义 -> 自定义 CSS」中覆写以下变量
+ * ========================================================================== */
+:root {
+  --qmx-bg: #faf8f4;
+  --qmx-bg-surface: #f3efe6;
+  --qmx-bg-elevated: #ffffff;
+  --qmx-bg-code: #f1ede4;
+  --qmx-ink: #1f2421;
+  --qmx-ink-muted: #545e58;
+  --qmx-ink-faint: #8c9690;
+  --qmx-accent: #1d5642;
+  --qmx-accent-soft: rgba(29, 86, 66, 0.10);
+  --qmx-border: rgba(31, 36, 33, 0.11);
+  --qmx-border-strong: rgba(31, 36, 33, 0.22);
+  --qmx-selection: rgba(29, 86, 66, 0.18);
+  --qmx-quote-bar: #1d5642;
+  --qmx-quote-bg: rgba(29, 86, 66, 0.045);
+  --qmx-syntax-muted: #9ea8a2;
+
+  /* 编辑器代码语法配色（自动适配亮暗模式） */
+  --qmx-syn-str: #a1522b;
+  --qmx-syn-num: #2e6799;
+  --qmx-syn-prop: #2c5b6e;
+  --qmx-syn-fn: #73488a;
+
+  --qmx-font-body: "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  --qmx-font-heading: var(--qmx-font-body);
+  --qmx-font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+
+  --qmx-font-size: 16px;
+  --qmx-line-height: 1.78;
+  --qmx-max-width: 760px;
+  --qmx-para-gap: 0.95em;
+
+  --qmx-sidebar-w: 260px;
+  --qmx-topbar-h: 46px;
+  --qmx-status-h: 32px;
+  --qmx-radius: 8px;
+  --qmx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
