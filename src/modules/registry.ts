@@ -152,12 +152,12 @@ export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
   {
     manifest: {
       id: 'fim-copilot',
-      name: 'FIM 语法补全（AI）',
-      version: '1.0.0',
+      name: 'FIM 语法补全',
+      version: '2.0.0',
       author: 'Qmarkdownx Core',
-      description: '运行自训 Qmarkdownx-FIM-0.5B（4-bit ONNX）在浏览器 WebGPU / WASM 中离线实现光标级幽灵字补全，亦支持本机 Ollama。',
+      description: '零下载、零显存负担的幽灵字补全客户端：内置 0 延迟 Markdown 语法规则，可直连本机 Ollama（自训 GGUF）或自定义远程 API。',
       category: 'writing',
-      weightHint: '按需载入 0.5B 模型 (~730 MB)'
+      weightHint: '零依赖 ~5 KB'
     },
     load: () => import('./fimCopilot')
   }
@@ -199,17 +199,17 @@ export const PRESET_PROFILES: PresetProfile[] = [
   {
     id: 'studio',
     name: '全功能工坊',
-    tagline: '全部 12 个官方模块拉满 · 一步到位',
+    tagline: '全部 13 个官方轻模块拉满 · 一步到位',
     badge: '完整体验',
     pros: [
-      '公式、代码高亮、GFM 表格、YAML 头部卡片、打字机/专注、命令面板、文件夹与图片导出全开',
-      '无需手动配置即可体验 Qmarkdownx 的完整扩展能力',
+      '公式、代码高亮、GFM 表格、YAML 头部卡片、FIM 幽灵字语法补全、打字机/专注、命令面板、文件夹与图片导出全开',
+      '无需手动配置即可体验 Qmarkdownx 的完整扩展能力，Web 端零大模型下载负担',
       '不需要的模块依然可以随时在模块中心一键关闭卸载'
     ],
     tradeoffs: [
       '首次打开会按需拉取 KaTeX 与代码高亮等扩展包（增加约 100 KB gzip 流量）',
       '界面入口比极简档更丰富，视觉上略多几处控件'
     ],
-    modules: BUILTIN_MODULES.filter((m) => m.manifest.id !== 'fim-copilot').map((m) => m.manifest.id)
+    modules: BUILTIN_MODULES.map((m) => m.manifest.id)
   }
 ];

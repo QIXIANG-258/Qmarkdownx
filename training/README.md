@@ -2,7 +2,9 @@
 
 本目录包含 **Qmarkdownx 专属 Markdown 补全小模型（FIM，Fill-in-the-Middle）** 的语料采集、蒸馏合成、样本切分脚本，以及可直接在 Google Colab 上一键运行的 LoRA 微调与导出笔记本。
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/QIXIANG-258/Qmarkdownx/blob/main/training/qmarkdownx_fim_colab.ipynb)
+[![Train In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/QIXIANG-258/Qmarkdownx/blob/main/training/qmarkdownx_fim_colab.ipynb)
+&nbsp;
+[![Quantize Pack In Colab](https://img.shields.io/badge/Colab-一键多量化打包_(GGUF_+_ONNX)-F9AB00?logo=googlecolab)](https://colab.research.google.com/github/QIXIANG-258/Qmarkdownx/blob/main/training/qmarkdownx_quantize_pack.ipynb)
 
 ---
 
@@ -15,7 +17,8 @@
 | `dsh_baidu_patch.yml` | 无密钥配置叠加层：启用 `dsh` 本地凭据服务并路由至 `baidu / deepseek-v4.1-flash-1017`（`reasoningEffort: low`） |
 | `build_fim_dataset.py` | 按 Markdown 语法结构（标题、表格、围栏代码、LaTeX、任务列表、引用、链接、图片、中文句中续写等）切分 Qwen2.5 FIM 训练/验证集，并生成 30 题固定评测集 |
 | `data/eval_prompts.jsonl` | 30 题固定 Markdown FIM 评测基准（入库保留，用于 Before vs After 同屏对比） |
-| `qmarkdownx_fim_colab.ipynb` | Google Colab 端到端训练笔记本（T4 / L4 / A100 自适配、Target-Only Loss Masking、LoRA 微调、30 题对比、ONNX 4-bit / GGUF 导出） |
+| `qmarkdownx_fim_colab.ipynb` | Google Colab 端到端训练笔记本（T4 / L4 / A100 自适配、Target-Only Loss Masking、LoRA 微调、30 题对比、ONNX / GGUF 导出） |
+| `qmarkdownx_quantize_pack.ipynb` | 一键多量化打包笔记本（无需重训，直接拉取 HF 母版打包 `Q4_K_M.gguf`、`Q8_0.gguf`、`Modelfile` 与小体积 `model_q4f16.onnx` 并补传回 HF） |
 
 ---
 

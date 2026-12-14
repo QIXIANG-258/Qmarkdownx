@@ -288,7 +288,7 @@ export class ModuleCenterController {
         <div class="qmx-row-gap">
           <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-qp="bare">极简裸核 (0)</button>
           <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-qp="writer">轻量写作 (4)</button>
-          <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-qp="studio">全功能 (12)</button>
+          <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-qp="studio">全功能 (${PRESET_PROFILES[2].modules.length})</button>
         </div>
       `;
       topBar.querySelectorAll<HTMLButtonElement>('[data-qp]').forEach((btn) => {
