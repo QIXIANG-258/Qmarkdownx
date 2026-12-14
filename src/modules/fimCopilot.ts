@@ -506,6 +506,7 @@ const fimCopilotModule: QmxModule = {
     const pop = document.createElement('div');
     pop.className = 'qmx-fim-pop';
     pop.hidden = true;
+    pop.addEventListener('click', (e) => e.stopPropagation());
     document.body.appendChild(pop);
 
     const switchEngine = (next: FimEngine) => {
