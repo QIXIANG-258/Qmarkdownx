@@ -30,4 +30,27 @@ async function bootstrap(): Promise<void> {
   await kernel.bootEnabledModules();
 }
 
+function reportHostedVisit(): void {
+  if (location.hostname !== 'qmarkdownx.qxtime.dev') return;
+  const k = 'qx_v_qmd_' + new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+  try {
+    if (sessionStorage.getItem(k)) return;
+    sessionStorage.setItem(k, '1');
+  } catch {
+    return;
+  }
+  fetch('https://universe.qxtime.dev/api/visits?site=qmarkdownx', {
+    method: 'POST',
+    mode: 'cors',
+    keepalive: true
+  }).catch(() => {
+    try {
+      sessionStorage.removeItem(k);
+    } catch {
+      // ignore
+    }
+  });
+}
+
 bootstrap();
+reportHostedVisit();
