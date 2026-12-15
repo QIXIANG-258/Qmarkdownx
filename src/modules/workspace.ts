@@ -1,6 +1,14 @@
+import {
+  createDesktopDirHandle,
+  desktopPickDirectoryDialog,
+  isTauriDesktop,
+  tauriInvoke
+} from '../kernel/desktopBridge';
 import { fsaWindow, supportsFileSystemAccess } from '../kernel/fsCore';
 import { escapeHtml } from '../kernel/mdLite';
 import type { QmxModule } from '../kernel/types';
+
+const LS_DESKTOP_WS = 'qmarkdownx:desktop:last-workspace:v1';
 
 interface TreeNode {
   name: string;
@@ -50,9 +58,37 @@ const workspaceModule: QmxModule = {
     let tree: TreeNode[] = [];
     let paneEl: HTMLElement | null = null;
 
+    const mountDesktopPath = async (dirPath: string, nameOverride?: string, silent = false) => {
+      const handle = createDesktopDirHandle(dirPath, nameOverride);
+      rootName = handle.name;
+      tree = await scanDir(handle);
+      ctx.setWorkspaceRoot(rootName, handle);
+      try {
+        localStorage.setItem(LS_DESKTOP_WS, dirPath);
+      } catch {
+        // ignore
+      }
+      renderPane();
+      if (!silent) {
+        ctx.openSidebar('workspace');
+        ctx.toast(`已挂载文件夹：${rootName}`);
+      }
+    };
+
     const openFolder = async () => {
+      if (isTauriDesktop()) {
+        try {
+          const picked = await desktopPickDirectoryDialog();
+          if (!picked) return;
+          await mountDesktopPath(picked.path, picked.name, false);
+        } catch (err) {
+          ctx.toast(`打开文件夹失败：${(err as Error).message}`);
+        }
+        return;
+      }
+
       if (typeof fsaWindow.showDirectoryPicker !== 'function') {
-        ctx.toast('请使用 Chrome / Edge 浏览器以挂载本地文件夹');
+        ctx.toast('请使用 Chrome / Edge 浏览器或桌面端以挂载本地文件夹');
         return;
       }
       try {
@@ -68,6 +104,13 @@ const workspaceModule: QmxModule = {
           ctx.toast(`打开文件夹失败：${(err as Error).message}`);
         }
       }
+    };
+
+    const refreshTree = async () => {
+      const root = ctx.getWorkspaceRoot();
+      if (!root) return;
+      tree = await scanDir(root);
+      renderPane();
     };
 
     const createNewMd = async () => {
@@ -131,9 +174,11 @@ const workspaceModule: QmxModule = {
       bar.innerHTML = `
         <button type="button" class="qmx-btn qmx-btn-outline" data-open-dir>打开文件夹</button>
         <button type="button" class="qmx-btn qmx-btn-outline" data-new-md>新建 .md</button>
+        ${ctx.getWorkspaceRoot() ? '<button type="button" class="qmx-btn qmx-btn-outline" data-refresh-dir title="刷新文件树">刷新</button>' : ''}
       `;
       bar.querySelector('[data-open-dir]')?.addEventListener('click', openFolder);
       bar.querySelector('[data-new-md]')?.addEventListener('click', createNewMd);
+      bar.querySelector('[data-refresh-dir]')?.addEventListener('click', () => void refreshTree());
       paneEl.appendChild(bar);
 
       if (!ctx.getWorkspaceRoot()) {
@@ -176,6 +221,21 @@ const workspaceModule: QmxModule = {
     ctx.on('doc:load', renderPane);
     ctx.registerCommand({ id: 'mod-workspace:open-dir', title: '挂载本地文件夹工作区', run: openFolder });
     ctx.registerCommand({ id: 'mod-workspace:new-file', title: '新建 Markdown 文档', run: createNewMd });
+    ctx.registerCommand({ id: 'mod-workspace:refresh', title: '刷新文件夹目录树', run: refreshTree });
+
+    // 桌面端启动自动恢复上次打开的本地工作区（无需反复弹窗授权）
+    if (isTauriDesktop()) {
+      try {
+        const lastDir = localStorage.getItem(LS_DESKTOP_WS);
+        if (lastDir) {
+          void tauriInvoke<boolean>('qmx_path_exists', { path: lastDir, kind: 'directory' }).then((ok) => {
+            if (ok) void mountDesktopPath(lastDir, undefined, true);
+          });
+        }
+      } catch {
+        // ignore
+      }
+    }
   }
 };
 

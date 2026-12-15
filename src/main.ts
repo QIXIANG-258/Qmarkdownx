@@ -1,6 +1,7 @@
 import './styles/tokens.css';
 import './styles/core.css';
 
+import { desktopGetStartupFile, isTauriDesktop } from './kernel/desktopBridge';
 import { QmarkdownxKernel } from './kernel/kernelHost';
 import { ModuleCenterController } from './kernel/onboardingAndCenter';
 import { BUILTIN_MODULES } from './modules/registry';
@@ -20,14 +21,38 @@ async function bootstrap(): Promise<void> {
 
   kernel.mountCore();
 
+  // Desktop native file drop & startup file / last-file restoration
+  if (isTauriDesktop()) {
+    window.addEventListener('qmx:native-drop', (ev) => {
+      const paths = (ev as CustomEvent<{ paths?: string[] }>).detail?.paths || [];
+      if (paths.length) void kernel.openDesktopPath(paths[0], false);
+    });
+  }
+
+  const restoreDesktopFile = async () => {
+    if (!isTauriDesktop()) return;
+    const startup = await desktopGetStartupFile();
+    if (startup) {
+      await kernel.openDesktopPath(startup, false);
+      return;
+    }
+    const lastPath = kernel.getLastDesktopFilePath();
+    if (lastPath) {
+      await kernel.openDesktopPath(lastPath, true);
+    }
+  };
+
   // 2. First launch: let the user pick their preset with transparent pros/trade-offs
   if (!kernel.isOnboarded()) {
     center.showOnboarding();
+    const startup = await desktopGetStartupFile();
+    if (startup) void kernel.openDesktopPath(startup, false);
     return;
   }
 
   // 3. Returning visit: lazily load ONLY the user's enabled modules
   await kernel.bootEnabledModules();
+  await restoreDesktopFile();
 }
 
 function reportHostedVisit(): void {

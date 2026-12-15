@@ -6,6 +6,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 src-tauri/target/
+src-tauri/gen/
 training/raw_real/
 training/raw_synth/
 training/data/train.jsonl

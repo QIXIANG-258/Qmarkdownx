@@ -8,7 +8,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 4180"
+    "preview": "vite preview --port 4180",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@codemirror/commands": "^6.8.1",
@@ -27,6 +30,7 @@
     "marked": "^15.0.7"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/katex": "^0.16.7",
     "typescript": "^5.8.2",
     "vite": "^6.2.2"

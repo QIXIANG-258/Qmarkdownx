@@ -4,6 +4,12 @@
  * 文件夹扫描、图片压缩上传与 HTML/PDF 导出均已解耦为独立可选模块。
  */
 
+import {
+  desktopOpenMarkdownDialog,
+  desktopSaveMarkdownDialog,
+  isTauriDesktop
+} from './desktopBridge';
+
 interface WindowWithFSA extends Window {
   showOpenFilePicker?: (opts?: {
     multiple?: boolean;
@@ -19,7 +25,7 @@ interface WindowWithFSA extends Window {
 export const fsaWindow = window as WindowWithFSA;
 
 export function supportsFileSystemAccess(): boolean {
-  return typeof fsaWindow.showOpenFilePicker === 'function';
+  return isTauriDesktop() || typeof fsaWindow.showOpenFilePicker === 'function';
 }
 
 export async function openLocalMarkdown(): Promise<{
@@ -27,6 +33,11 @@ export async function openLocalMarkdown(): Promise<{
   content: string;
   handle?: FileSystemFileHandle;
 } | null> {
+  if (isTauriDesktop()) {
+    const res = await desktopOpenMarkdownDialog();
+    return res ? { name: res.name, content: res.content, handle: res.handle } : null;
+  }
+
   if (typeof fsaWindow.showOpenFilePicker === 'function') {
     try {
       const [handle] = await fsaWindow.showOpenFilePicker({
@@ -65,6 +76,11 @@ export async function saveLocalMarkdown(
     await w.write(content);
     await w.close();
     return { name: existingHandle.name, handle: existingHandle, method: 'disk' };
+  }
+
+  if (isTauriDesktop()) {
+    const saved = await desktopSaveMarkdownDialog(content, suggestedName);
+    return saved ? { name: saved.name, handle: saved.handle, method: 'disk' } : null;
   }
 
   if (typeof fsaWindow.showSaveFilePicker === 'function') {

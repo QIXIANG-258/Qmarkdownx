@@ -19,6 +19,13 @@ import type {
   StoredThirdPartyModule
 } from './types';
 import { createBareEditor, type BareEditorHandle } from './bareEditor';
+import {
+  createDesktopFileHandle,
+  desktopOpenFileByPath,
+  desktopSetWindowTitle,
+  getNativePath,
+  isTauriDesktop
+} from './desktopBridge';
 import { openLocalMarkdown, saveLocalMarkdown } from './fsCore';
 import { escapeHtml } from './mdLite';
 import {
@@ -32,6 +39,7 @@ import {
 const LS_ENABLED_KEY = 'qmarkdownx:enabled-modules:v2';
 const LS_ONBOARDED_KEY = 'qmarkdownx:onboarded:v2';
 const LS_DRAFT_KEY = 'qmarkdownx:draft:v2';
+const LS_DESKTOP_LAST_FILE = 'qmarkdownx:desktop:last-file:v1';
 const LS_MOD_STORAGE_PREFIX = 'qmarkdownx:mod:';
 
 export interface ActiveModuleRecord {
@@ -832,6 +840,14 @@ export class QmarkdownxKernel {
     this.markdown = md;
     if (opts?.fileName) this.fileName = opts.fileName;
     if (opts && 'fileHandle' in opts) this.fileHandle = opts.fileHandle;
+    if (isTauriDesktop()) {
+      const np = getNativePath(this.fileHandle);
+      try {
+        if (np) localStorage.setItem(LS_DESKTOP_LAST_FILE, np);
+      } catch {
+        // ignore
+      }
+    }
     this.dirty = opts?.markDirty ?? false;
     this.editor.setValue(md);
     this.updateTitle();
@@ -918,6 +934,14 @@ export class QmarkdownxKernel {
       if (!res) return;
       this.fileName = res.name;
       if (res.handle) this.fileHandle = res.handle;
+      if (isTauriDesktop()) {
+        const np = getNativePath(this.fileHandle);
+        try {
+          if (np) localStorage.setItem(LS_DESKTOP_LAST_FILE, np);
+        } catch {
+          // ignore
+        }
+      }
       this.dirty = false;
       this.updateTitle();
       this.emit('doc:save', { fileName: res.name });
@@ -1034,12 +1058,42 @@ export class QmarkdownxKernel {
     this.editor.setMarkdownCodeLanguages(merged.length ? merged : undefined);
   }
 
+  async openDesktopPath(fullPath: string, silent = false): Promise<boolean> {
+    if (!isTauriDesktop()) return false;
+    try {
+      if (/\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i.test(fullPath)) {
+        const fh = createDesktopFileHandle(fullPath);
+        const file = await fh.getFile();
+        await this.handlePasteImage(file);
+        return true;
+      }
+      const res = await desktopOpenFileByPath(fullPath);
+      if (!res) return false;
+      this.setMarkdown(res.content, { fileName: res.name, fileHandle: res.handle, markDirty: false });
+      if (!silent) this.toast(`已打开 ${res.name}`);
+      return true;
+    } catch (err) {
+      if (!silent) this.toast(`打开失败：${(err as Error).message}`);
+      return false;
+    }
+  }
+
+  getLastDesktopFilePath(): string | null {
+    try {
+      return localStorage.getItem(LS_DESKTOP_LAST_FILE);
+    } catch {
+      return null;
+    }
+  }
+
   private updateTitle(): void {
     const wrap = document.getElementById('qmx-doc-title');
     const nameEl = document.getElementById('qmx-doc-name');
     if (nameEl) nameEl.textContent = this.fileName;
     if (wrap) wrap.classList.toggle('is-dirty', this.dirty);
-    document.title = `${this.dirty ? '• ' : ''}${this.fileName} — Qmarkdownx`;
+    const fullTitle = `${this.dirty ? '• ' : ''}${this.fileName} — Qmarkdownx`;
+    document.title = fullTitle;
+    desktopSetWindowTitle(fullTitle);
   }
 
   private updateModuleBadge(): void {
