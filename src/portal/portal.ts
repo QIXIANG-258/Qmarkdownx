@@ -70,7 +70,7 @@ const HERO_DEMOS = [
   {
     id: 'fim',
     label: 'FIM 语法补全',
-    status: '桌面端本地 GPU (Qmarkdownx-FIM-0.5B) · 48 ms',
+    status: '桌面端本地 GPU (0.5B / 1.5B) · 离线毫秒级',
     isBg: false,
     html: `
       <div class="qp-mock-h1">光标处无打扰的幽灵字补全</div>
@@ -139,7 +139,7 @@ export function renderPortal(
           <a class="qp-nav-link${page === 'home' ? ' is-active' : ''}" href="/" data-qp-nav="/">产品概览</a>
           <a class="qp-nav-link${page === 'guide' ? ' is-active' : ''}" href="/guide" data-qp-nav="/guide">使用指南</a>
           <a class="qp-nav-link" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub</a>
-          <a class="qp-nav-link" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B" target="_blank" rel="noopener">FIM 模型</a>
+          <a class="qp-nav-link" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B" target="_blank" rel="noopener">FIM 模型</a>
         </nav>
         <div class="qp-nav-actions">
           <button type="button" class="qp-btn qp-theme-btn" id="qp-toggle-dark" title="切换亮/暗外观" aria-label="切换亮/暗外观">${dark ? '亮' : '暗'}</button>
@@ -157,7 +157,8 @@ export function renderPortal(
           <a href="/editor" data-qp-nav="/editor">在线编辑器</a>
           <a href="/guide" data-qp-nav="/guide">使用指南</a>
           <a href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub 源码</a>
-          <a href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B" target="_blank" rel="noopener">Hugging Face 模型</a>
+          <a href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B" target="_blank" rel="noopener">FIM-0.5B</a>
+          <a href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B" target="_blank" rel="noopener">FIM-1.5B</a>
           <a href="https://universe.qxtime.dev/">返回导航站点</a>
         </div>
       </div>
@@ -252,10 +253,10 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             <a class="qp-btn qp-btn-lg" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub 源码</a>
           </div>
           <div class="qp-metrics">
-            <div class="qp-metric"><strong>6.2 MB</strong><span>Windows 原生端</span></div>
+            <div class="qp-metric"><strong>6.5 MB</strong><span>Windows 原生端</span></div>
             <div class="qp-metric"><strong>13 个</strong><span>官方懒加载模块</span></div>
             <div class="qp-metric"><strong>4 款</strong><span>内置开源等宽字体</span></div>
-            <div class="qp-metric"><strong>0.5B</strong><span>自训本地 FIM 模型</span></div>
+            <div class="qp-metric"><strong>0.5B / 1.5B</strong><span>自训本地 FIM 模型</span></div>
           </div>
         </div>
 
@@ -367,13 +368,14 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             </div>
             <ul class="qp-ed-list">
               <li>启动直达写作界面，原生打开/原地保存、记住上次文档与资源管理器拖入</li>
-              <li>内置本地 GGUF 模型管家：一键下载 <code>llama-server</code> 与 <code>Qmarkdownx-FIM-0.5B</code>（Q4_K_M / Q8_0）</li>
+              <li>内置本地 GGUF 模型管家：一键下载 <code>llama-server</code> 与自训 <code>FIM-0.5B</code>（极速轻量）或 <code>FIM-1.5B</code>（推荐高精度）</li>
               <li>自动识别 RTX / 核显 Vulkan GPU 加速，离线毫秒级幽灵字续写，退出自动释放</li>
-              <li>支持导入你自己在 Colab 训练的任意 0.5B / 1.5B 自定义 GGUF 模型</li>
+              <li>支持导入你自己在 Colab 训练的任意自定义 GGUF 模型</li>
             </ul>
             <div class="qp-row-gap" style="margin-top:auto;padding-top:8px;flex-wrap:wrap;">
-              <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">前往 GitHub 构建/获取</a>
-              <a class="qp-btn" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B" target="_blank" rel="noopener">查看 FIM 权重库</a>
+              <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub 源码</a>
+              <a class="qp-btn" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B" target="_blank" rel="noopener">FIM-1.5B 权重</a>
+              <a class="qp-btn" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B" target="_blank" rel="noopener">FIM-0.5B 权重</a>
             </div>
           </article>
         </div>
@@ -503,10 +505,10 @@ function buildGuideHtml(): string {
           <p>启用「FIM 语法补全」模块后，右下角状态栏会出现 <code>FIM</code> 状态芯片，点击即可切换引擎或测试连通性：</p>
           <h3>Windows 桌面端：内置本地 GGUF 模型管家（推荐）</h3>
           <ol>
-            <li>点击右下角 <code>FIM</code> 芯片 → 切到「内置本地模型」。</li>
-            <li>首次使用点「一键安装本地引擎 + 0.5B 模型」，自动拉取 Vulkan 推理引擎与 <code>Qmarkdownx-FIM-0.5B-Q4_K_M.gguf</code>（约 398 MB，自动识别系统代理与断点续传）。</li>
-            <li>安装完成后点击「启动本地模型」，即可离线享受 RTX / 核显 GPU 加速的毫秒级幽灵字补全。</li>
-            <li>若你在 Colab 微调了自训 <code>1.5B</code> 或其他 GGUF 模型，直接点「导入自定义 GGUF」即可一键挂载切换。</li>
+            <li>点击右下角 <code>FIM</code> 芯片 → 切到「本地模型」。</li>
+            <li>在下拉菜单任选 <strong>0.5B</strong>（Q4_K_M 398 MB 极速轻量 / Q8_0 531 MB）或 <strong>1.5B</strong>（Q4_K_M 940 MB 推荐高精度 / Q8_0 1.57 GB），点击「一键下载并启动」。</li>
+            <li>自动拉取 Vulkan 推理引擎与所选模型（支持系统代理与断点续传），即可离线享受 GPU 加速的毫秒级幽灵字补全。</li>
+            <li>亦支持随时点「导入 GGUF」挂载本地任意自定义微调模型。</li>
           </ol>
           <h3>Web 在线版：零下载三引擎</h3>
           <ul>

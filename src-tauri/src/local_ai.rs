@@ -22,13 +22,12 @@ const LLAMA_VULKAN_URL: &str =
 const LLAMA_CPU_URL: &str =
     "https://github.com/ggml-org/llama.cpp/releases/download/b13304/llama-b13304-bin-win-cpu-x64.zip";
 
-const HF_REPO: &str = "QIXIANG-259/Qmarkdownx-FIM-0.5B";
-
 #[derive(Clone)]
 struct BuiltinModelSpec {
     id: &'static str,
     name: &'static str,
     filename: &'static str,
+    hf_repo: &'static str,
     hf_rel_path: &'static str,
     approx_mb: u32,
 }
@@ -36,17 +35,35 @@ struct BuiltinModelSpec {
 const BUILTIN_MODELS: &[BuiltinModelSpec] = &[
     BuiltinModelSpec {
         id: "q4_k_m",
-        name: "Qmarkdownx-FIM-0.5B (Q4_K_M · 推荐)",
+        name: "Qmarkdownx-FIM-0.5B (Q4_K_M · 极速轻量)",
         filename: "Qmarkdownx-FIM-0.5B-Q4_K_M.gguf",
+        hf_repo: "QIXIANG-259/Qmarkdownx-FIM-0.5B",
         hf_rel_path: "gguf/Qmarkdownx-FIM-0.5B-Q4_K_M.gguf",
         approx_mb: 398,
     },
     BuiltinModelSpec {
         id: "q8_0",
-        name: "Qmarkdownx-FIM-0.5B (Q8_0 · 满血精度)",
+        name: "Qmarkdownx-FIM-0.5B (Q8_0 · 轻量无损)",
         filename: "Qmarkdownx-FIM-0.5B-Q8_0.gguf",
+        hf_repo: "QIXIANG-259/Qmarkdownx-FIM-0.5B",
         hf_rel_path: "gguf/Qmarkdownx-FIM-0.5B-Q8_0.gguf",
         approx_mb: 531,
+    },
+    BuiltinModelSpec {
+        id: "1.5b_q4_k_m",
+        name: "Qmarkdownx-FIM-1.5B (Q4_K_M · 推荐高精度)",
+        filename: "Qmarkdownx-FIM-1.5B-Q4_K_M.gguf",
+        hf_repo: "QIXIANG-259/Qmarkdownx-FIM-1.5B",
+        hf_rel_path: "gguf/Qmarkdownx-FIM-1.5B-Q4_K_M.gguf",
+        approx_mb: 940,
+    },
+    BuiltinModelSpec {
+        id: "1.5b_q8_0",
+        name: "Qmarkdownx-FIM-1.5B (Q8_0 · 1.5B 满血精度)",
+        filename: "Qmarkdownx-FIM-1.5B-Q8_0.gguf",
+        hf_repo: "QIXIANG-259/Qmarkdownx-FIM-1.5B",
+        hf_rel_path: "gguf/Qmarkdownx-FIM-1.5B-Q8_0.gguf",
+        approx_mb: 1570,
     },
 ];
 
@@ -575,7 +592,7 @@ pub async fn qmx_local_ai_download(
             .unwrap_or("https://huggingface.co")
             .trim()
             .trim_end_matches('/');
-        let url = format!("{base}/{HF_REPO}/resolve/main/{}", spec.hf_rel_path);
+        let url = format!("{base}/{}/resolve/main/{}", spec.hf_repo, spec.hf_rel_path);
         emit_progress(
             &app,
             "model",

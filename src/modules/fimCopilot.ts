@@ -440,8 +440,10 @@ const fimCopilotModule: QmxModule = {
               type: 'select' as const,
               default: 'q4_k_m',
               options: [
-                { label: 'Q4_K_M · 398 MB（轻量主力，推荐）', value: 'q4_k_m' },
-                { label: 'Q8_0 · 531 MB（近乎无损精度）', value: 'q8_0' }
+                { label: '0.5B Q4_K_M · 398 MB（极速轻量）', value: 'q4_k_m' },
+                { label: '0.5B Q8_0 · 531 MB（轻量无损）', value: 'q8_0' },
+                { label: '1.5B Q4_K_M · 940 MB（推荐高精度）', value: '1.5b_q4_k_m' },
+                { label: '1.5B Q8_0 · 1570 MB（1.5B 满血精度）', value: '1.5b_q8_0' }
               ]
             },
             {
@@ -718,8 +720,10 @@ const fimCopilotModule: QmxModule = {
         label.textContent = 'FIM · 异常';
       } else if (eng === 'desktop-local') {
         if (desktopStatus?.running) {
-          const shortBack = desktopStatus.backend?.includes('GPU') ? '本地 GPU' : '本地 CPU';
-          label.textContent = `FIM · ${shortBack}`;
+          const shortBack = desktopStatus.backend?.includes('GPU') ? 'GPU' : 'CPU';
+          const aid = desktopStatus.activeModelId || '';
+          const sizeTag = aid.includes('1.5b') ? '1.5B ' : aid.startsWith('q') ? '0.5B ' : '本地 ';
+          label.textContent = `FIM · ${sizeTag}${shortBack}`;
         } else {
           label.textContent = 'FIM · 本地未启';
         }
@@ -772,8 +776,10 @@ const fimCopilotModule: QmxModule = {
 
       if (eng === 'desktop-local' && desktop) {
         const models = desktopStatus?.models || [
-          { id: 'q4_k_m', name: 'Qmarkdownx-FIM-0.5B (Q4_K_M · 推荐)', filename: 'Qmarkdownx-FIM-0.5B-Q4_K_M.gguf', sizeMb: 398, downloaded: false, path: '', custom: false },
-          { id: 'q8_0', name: 'Qmarkdownx-FIM-0.5B (Q8_0 · 满血精度)', filename: 'Qmarkdownx-FIM-0.5B-Q8_0.gguf', sizeMb: 531, downloaded: false, path: '', custom: false }
+          { id: 'q4_k_m', name: 'Qmarkdownx-FIM-0.5B (Q4_K_M · 极速轻量)', filename: 'Qmarkdownx-FIM-0.5B-Q4_K_M.gguf', sizeMb: 398, downloaded: false, path: '', custom: false },
+          { id: 'q8_0', name: 'Qmarkdownx-FIM-0.5B (Q8_0 · 轻量无损)', filename: 'Qmarkdownx-FIM-0.5B-Q8_0.gguf', sizeMb: 531, downloaded: false, path: '', custom: false },
+          { id: '1.5b_q4_k_m', name: 'Qmarkdownx-FIM-1.5B (Q4_K_M · 推荐高精度)', filename: 'Qmarkdownx-FIM-1.5B-Q4_K_M.gguf', sizeMb: 940, downloaded: false, path: '', custom: false },
+          { id: '1.5b_q8_0', name: 'Qmarkdownx-FIM-1.5B (Q8_0 · 1.5B 满血精度)', filename: 'Qmarkdownx-FIM-1.5B-Q8_0.gguf', sizeMb: 1570, downloaded: false, path: '', custom: false }
         ];
         const selId = getDesktopModelId();
         const curModel = models.find((m) => m.id === selId) || models[0];
