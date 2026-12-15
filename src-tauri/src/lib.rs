@@ -1,8 +1,11 @@
+mod local_ai;
+
 use base64::Engine as _;
+use local_ai::LocalAiState;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, DragDropEvent, Manager, Window, WindowEvent};
+use tauri::{AppHandle, DragDropEvent, Manager, RunEvent, Window, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 
 #[derive(Serialize)]
@@ -251,7 +254,8 @@ fn qmx_set_window_title(window: Window, title: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .manage(LocalAiState::default())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // Focus main window cleanly on launch
@@ -289,7 +293,20 @@ pub fn run() {
             qmx_path_exists,
             qmx_get_startup_file,
             qmx_set_window_title,
+            local_ai::qmx_local_ai_status,
+            local_ai::qmx_local_ai_download,
+            local_ai::qmx_local_ai_start,
+            local_ai::qmx_local_ai_stop,
+            local_ai::qmx_local_ai_complete,
+            local_ai::qmx_local_ai_import_gguf,
+            local_ai::qmx_local_ai_open_models_dir,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Qmarkdownx Desktop");
+        .build(tauri::generate_context!())
+        .expect("error while building Qmarkdownx Desktop");
+
+    app.run(|app_handle, event| {
+        if matches!(event, RunEvent::Exit | RunEvent::ExitRequested { .. }) {
+            app_handle.state::<LocalAiState>().shutdown();
+        }
+    });
 }

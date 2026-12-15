@@ -1,8 +1,20 @@
 import { Prec, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, keymap } from '@codemirror/view';
+import {
+  desktopAiComplete,
+  desktopAiDownload,
+  desktopAiImportGguf,
+  desktopAiOpenModelsDir,
+  desktopAiStart,
+  desktopAiStatus,
+  desktopAiStop,
+  isTauriDesktop,
+  type DesktopAiProgress,
+  type DesktopAiStatus
+} from '../kernel/desktopBridge';
 import type { QmxModule } from '../kernel/types';
 
-type FimEngine = 'rules' | 'ollama' | 'openai-api';
+type FimEngine = 'desktop-local' | 'rules' | 'ollama' | 'openai-api';
 
 interface GhostState {
   pos: number;
@@ -130,7 +142,7 @@ const FIM_STYLE = `
   position: fixed;
   right: 14px;
   bottom: 38px;
-  width: 344px;
+  width: 364px;
   padding: 12px 14px;
   border-radius: 10px;
   border: 1px solid var(--qmx-border, rgba(128,128,128,0.22));
@@ -153,27 +165,52 @@ const FIM_STYLE = `
 }
 .qmx-fim-seg {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   padding: 3px;
   margin-bottom: 9px;
   border-radius: 7px;
   background: color-mix(in srgb, var(--qmx-border, rgba(128,128,128,0.16)) 55%, transparent);
 }
+.qmx-fim-seg.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.qmx-fim-seg.cols-4 { grid-template-columns: repeat(4, 1fr); }
 .qmx-fim-seg button {
-  padding: 4px 6px;
+  padding: 4px 4px;
   border: none;
   border-radius: 5px;
   background: transparent;
   color: var(--qmx-ink-muted, #66706b);
   font-size: 11.5px;
   cursor: pointer;
+  white-space: nowrap;
 }
 .qmx-fim-seg button.is-active {
   background: var(--qmx-surface, #ffffff);
   color: var(--qmx-ink, #1e2421);
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.qmx-fim-model-select {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--qmx-border, rgba(128,128,128,0.24));
+  background: var(--qmx-bg, #faf8f4);
+  color: var(--qmx-ink, #1e2421);
+  font-size: 12px;
+}
+.qmx-fim-bar {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--qmx-border, rgba(128,128,128,0.18));
+  overflow: hidden;
+  margin: 6px 0 9px;
+}
+.qmx-fim-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--qmx-accent, #1d5642);
+  transition: width 160ms ease;
 }
 .qmx-fim-pop-meta {
   font-family: var(--qmx-font-mono, monospace);
@@ -202,6 +239,10 @@ const FIM_STYLE = `
 .qmx-fim-act:hover {
   border-color: var(--qmx-accent, #1d5642);
   color: var(--qmx-accent, #1d5642);
+}
+.qmx-fim-act:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .qmx-fim-act.is-primary {
   background: var(--qmx-accent, #1d5642);
@@ -273,7 +314,6 @@ function suggestByRules(prefix: string, suffix: string): string {
   const prev2Line = lines.length >= 3 ? lines[lines.length - 3] : '';
   const nextLine = (suffix.split('\n')[0] ?? '').trim();
 
-  // 1. YAML Front-Matter 自动闭合（位于文档开头，已有至少 1 个 key: value 且未闭合）
   if (lines[0]?.trim() === '---' && lines.length >= 3 && curLine.trim() === '') {
     const closingBefore = lines.slice(1).some((l) => l.trim() === '---');
     const closingAfter = /^\s*---/m.test(suffix.slice(0, 80));
@@ -282,10 +322,8 @@ function suggestByRules(prefix: string, suffix: string): string {
     }
   }
 
-  // 2. 未闭合的代码围栏：换行空行时建议闭合 ```
   const fenceMatches = prefix.match(/^[ \t]*```/gm) || [];
   if (fenceMatches.length % 2 === 1) {
-    // 刚输入完 ``` 且下一行是代码内容 -> 猜测语言
     if (/^[ \t]*```$/.test(curLine) && suffix.startsWith('\n')) {
       const snippet = suffix.slice(1, 200);
       if (/^\s*(?:def |import |from \w+ import|class \w+\()/m.test(snippet)) return 'python';
@@ -301,7 +339,6 @@ function suggestByRules(prefix: string, suffix: string): string {
     return '';
   }
 
-  // 3. 未闭合的块级数学公式 $$
   const mathBlockMatches = prefix.match(/^[ \t]*\$\$\s*$/gm) || [];
   if (mathBlockMatches.length % 2 === 1) {
     if (curLine.trim() === '' && prevLine.trim() !== '' && prevLine.trim() !== '$$' && nextLine !== '$$') {
@@ -310,7 +347,6 @@ function suggestByRules(prefix: string, suffix: string): string {
     return '';
   }
 
-  // 4. GFM 表格表头下一行自动补齐精准列数分隔行 | --- | --- |
   const isTableRow = (l: string) => {
     const t = l.trim();
     return t.startsWith('|') && t.endsWith('|') && t.split('|').length >= 4;
@@ -330,7 +366,6 @@ function suggestByRules(prefix: string, suffix: string): string {
     }
   }
 
-  // 5. 任务列表 / 有序列表 / 引用块顺延
   if (curLine.trim() === '') {
     const taskM = prevLine.match(/^(\s*[-*+]\s+)\[[ xX]\]\s+\S/);
     if (taskM) return `${taskM[1]}[ ] `;
@@ -340,7 +375,6 @@ function suggestByRules(prefix: string, suffix: string): string {
     if (quoteM) return quoteM[1];
   }
 
-  // 6. 行内链接 / 图片 / 未闭合 $ 闭合提示
   if (/!\[[^\]\n]+\]\($/.test(curLine) && !suffix.startsWith(')')) {
     return './assets/image.webp)';
   }
@@ -376,25 +410,59 @@ const fimCopilotModule: QmxModule = {
   manifest: {
     id: 'fim-copilot',
     name: 'FIM 语法补全',
-    version: '2.0.0',
+    version: '2.1.0',
     author: 'Qmarkdownx Core',
     description:
-      '零下载、零浏览器显存负担的幽灵字补全客户端：内置 0 延迟 Markdown 语法规则，可无缝连接本机 Ollama（跑自训 Qmarkdownx-FIM-0.5B GGUF）或任意自定义远程 API。',
+      '幽灵字补全模块：Web 端提供 0 延迟纯规则、本机 Ollama 与自定义 API；桌面端额外解锁内置本地 GGUF 模型管家（一键下载并自动托管 Qmarkdownx-FIM-0.5B）。',
     category: 'writing',
-    weightHint: '零依赖 ~5 KB',
+    weightHint: '零依赖 ~6 KB',
     settingsSchema: [
       {
         key: 'engine',
         label: '补全引擎',
-        description: 'Web 端专注极轻客户端；本地大模型推理推荐由本机 Ollama 托管 GGUF，换浏览器无需重复下载。',
+        description: '桌面端推荐使用「本地内置模型」免装 Ollama 直接运行；Web 端推荐「内置规则」或「本机 Ollama」。',
         type: 'select',
-        default: 'rules',
+        default: isTauriDesktop() ? 'desktop-local' : 'rules',
         options: [
+          ...(isTauriDesktop()
+            ? [{ label: '桌面内置本地模型（自训 Qmarkdownx-FIM-0.5B GGUF）', value: 'desktop-local' }]
+            : []),
           { label: '内置 Markdown 语法规则（0 延迟 / 零依赖）', value: 'rules' },
-          { label: '本机 Ollama FIM（推荐跑 Qmarkdownx-FIM-0.5B GGUF）', value: 'ollama' },
+          { label: '本机 Ollama FIM', value: 'ollama' },
           { label: '自定义远程 API（OpenAI / 兼容 FIM 接口）', value: 'openai-api' }
         ]
       },
+      ...(isTauriDesktop()
+        ? [
+            {
+              key: 'desktopModelId',
+              label: '桌面内置模型档位',
+              type: 'select' as const,
+              default: 'q4_k_m',
+              options: [
+                { label: 'Q4_K_M · 398 MB（轻量主力，推荐）', value: 'q4_k_m' },
+                { label: 'Q8_0 · 531 MB（近乎无损精度）', value: 'q8_0' }
+              ]
+            },
+            {
+              key: 'desktopHfMirror',
+              label: '桌面模型下载源',
+              description: '原生后端无跨域限制，国内无代理可直接选 HF-Mirror。',
+              type: 'select' as const,
+              default: 'https://huggingface.co',
+              options: [
+                { label: 'Hugging Face 官方（自动跟随系统代理）', value: 'https://huggingface.co' },
+                { label: 'HF-Mirror 国内直连镜像', value: 'https://hf-mirror.com' }
+              ]
+            },
+            {
+              key: 'autoStartDesktopAi',
+              label: '桌面端启动时自动唤醒已下载的本地模型',
+              type: 'boolean' as const,
+              default: true
+            }
+          ]
+        : []),
       {
         key: 'autoTrigger',
         label: '停顿自动触发补全',
@@ -403,16 +471,16 @@ const fimCopilotModule: QmxModule = {
       },
       {
         key: 'debounceMs',
-        label: '远程 / Ollama 停顿延迟（毫秒）',
+        label: 'AI 补全停顿延迟（毫秒）',
         type: 'number',
-        default: 450,
+        default: 380,
         min: 150,
         max: 2000,
         step: 50
       },
       {
         key: 'maxNewTokens',
-        label: '最大补全 Token 数（Ollama / API）',
+        label: '最大补全 Token 数（AI 模式）',
         type: 'number',
         default: 40,
         min: 8,
@@ -422,7 +490,7 @@ const fimCopilotModule: QmxModule = {
       {
         key: 'ollamaEndpoint',
         label: 'Ollama API 地址',
-        description: '浏览器直连本机 Ollama 需启动时设置环境变量 OLLAMA_ORIGINS=*',
+        description: '浏览器直连本机 Ollama 需启动时设置 OLLAMA_ORIGINS=*',
         type: 'string',
         default: 'http://localhost:11434/api/generate',
         placeholder: 'http://localhost:11434/api/generate'
@@ -437,7 +505,6 @@ const fimCopilotModule: QmxModule = {
       {
         key: 'apiBaseUrl',
         label: '自定义 API Endpoint（Chat / Completions）',
-        description: '例如 https://api.deepseek.com/beta/completions 或任意兼容 /v1/chat/completions 地址',
         type: 'string',
         default: '',
         placeholder: 'https://api.example.com/v1/chat/completions'
@@ -451,7 +518,7 @@ const fimCopilotModule: QmxModule = {
       },
       {
         key: 'apiKey',
-        label: '自定义 API Key（仅存本机浏览器 localStorage）',
+        label: '自定义 API Key（仅存本机）',
         type: 'string',
         default: '',
         placeholder: 'sk-...'
@@ -462,12 +529,18 @@ const fimCopilotModule: QmxModule = {
   setup(ctx) {
     ctx.injectStyle(FIM_STYLE);
 
-    type StatusPhase = 'ready' | 'busy' | 'error';
-    let phase: StatusPhase = 'ready';
+    const desktop = isTauriDesktop();
+
+    type StatusPhase = 'ready' | 'idle' | 'loading' | 'busy' | 'error';
+    let phase: StatusPhase = desktop ? 'idle' : 'ready';
     let lastLatencyMs: number | null = null;
     let lastError = '';
     let lastProbeNote = '';
     let popoverOpen = false;
+
+    // Desktop local AI state
+    let desktopStatus: DesktopAiStatus | null = null;
+    let progressInfo: DesktopAiProgress | null = null;
 
     let activeView: EditorView | null = null;
     let reqSeq = 0;
@@ -476,12 +549,15 @@ const fimCopilotModule: QmxModule = {
     let inflightAbort: AbortController | null = null;
 
     const getEngine = (): FimEngine => {
-      const raw = String(ctx.getSetting('engine') || 'rules');
+      const raw = String(ctx.getSetting('engine') || (desktop ? 'desktop-local' : 'rules'));
+      if (raw === 'desktop-local' && desktop) return 'desktop-local';
       if (raw === 'ollama' || raw === 'openai-api' || raw === 'rules') return raw;
-      return 'rules';
+      return desktop ? 'desktop-local' : 'rules';
     };
+    const getDesktopModelId = () => String(ctx.getSetting('desktopModelId') || 'q4_k_m');
+    const getDesktopMirror = () => String(ctx.getSetting('desktopHfMirror') || 'https://huggingface.co');
     const getAutoTrigger = () => Boolean(ctx.getSetting('autoTrigger'));
-    const getDebounceMs = () => Number(ctx.getSetting('debounceMs') || 450);
+    const getDebounceMs = () => Number(ctx.getSetting('debounceMs') || 380);
     const getMaxTokens = () => Number(ctx.getSetting('maxNewTokens') || 40);
     const getOllamaUrl = () => String(ctx.getSetting('ollamaEndpoint') || 'http://localhost:11434/api/generate').trim();
     const getOllamaModel = () => String(ctx.getSetting('ollamaModel') || 'qmarkdownx-fim').trim();
@@ -489,7 +565,7 @@ const fimCopilotModule: QmxModule = {
     const getApiModel = () => String(ctx.getSetting('apiModel') || '').trim();
     const getApiKey = () => String(ctx.getSetting('apiKey') || '').trim();
 
-    /* ── Status Pill & Compact Popover ── */
+    /* ── Status Pill & Popover ── */
     const wrap = document.createElement('span');
     wrap.className = 'qmx-fim-wrap';
 
@@ -509,12 +585,91 @@ const fimCopilotModule: QmxModule = {
     pop.addEventListener('click', (e) => e.stopPropagation());
     document.body.appendChild(pop);
 
+    const syncDesktopStatus = async (): Promise<DesktopAiStatus | null> => {
+      if (!desktop) return null;
+      try {
+        desktopStatus = await desktopAiStatus();
+        if (getEngine() === 'desktop-local' && phase !== 'loading' && phase !== 'busy') {
+          phase = desktopStatus.running ? 'ready' : 'idle';
+        }
+        renderUi();
+        return desktopStatus;
+      } catch (err) {
+        lastError = `读取本地 AI 状态失败：${err instanceof Error ? err.message : String(err)}`;
+        renderUi();
+        return null;
+      }
+    };
+
+    const downloadAndStartDesktopModel = async (modelId: string) => {
+      if (!desktop || phase === 'loading') return;
+      lastError = '';
+      lastProbeNote = '';
+      phase = 'loading';
+      progressInfo = { stage: 'engine', percent: 2, downloadedMb: 0, totalMb: 0, detail: '准备本地推理引擎与模型…' };
+      renderUi();
+      try {
+        desktopStatus = await desktopAiDownload(modelId, getDesktopMirror());
+        progressInfo = { stage: 'starting', percent: 99, downloadedMb: 0, totalMb: 0, detail: '正在启动本地 llama-server…' };
+        renderUi();
+        desktopStatus = await desktopAiStart(modelId);
+        progressInfo = null;
+        phase = desktopStatus.running ? 'ready' : 'idle';
+        const backendTag = desktopStatus.backend || '本地';
+        ctx.toast(`本地 FIM 模型已就绪（${backendTag}）`);
+      } catch (err) {
+        progressInfo = null;
+        phase = 'error';
+        lastError = `${err instanceof Error ? err.message : String(err)}`;
+        popoverOpen = true;
+        pop.hidden = false;
+      }
+      renderUi();
+    };
+
+    const startCachedDesktopModel = async (modelId: string, silent = false) => {
+      if (!desktop || phase === 'loading') return;
+      lastError = '';
+      phase = 'loading';
+      progressInfo = { stage: 'starting', percent: 60, downloadedMb: 0, totalMb: 0, detail: '正在启动本地 llama-server…' };
+      renderUi();
+      try {
+        desktopStatus = await desktopAiStart(modelId);
+        progressInfo = null;
+        phase = desktopStatus.running ? 'ready' : 'idle';
+        if (!silent) ctx.toast(`本地 FIM 模型已就绪（${desktopStatus.backend || '本地'}）`);
+      } catch (err) {
+        progressInfo = null;
+        phase = 'error';
+        lastError = `${err instanceof Error ? err.message : String(err)}`;
+      }
+      renderUi();
+    };
+
+    const stopDesktopModel = async () => {
+      if (!desktop) return;
+      cancelInflight();
+      try {
+        desktopStatus = await desktopAiStop();
+        phase = 'idle';
+        lastLatencyMs = null;
+        ctx.toast('已停止本地推理引擎并释放显存');
+      } catch (err) {
+        lastError = String(err);
+      }
+      renderUi();
+    };
+
     const switchEngine = (next: FimEngine) => {
       cancelInflight();
       lastError = '';
       lastProbeNote = '';
       lastLatencyMs = null;
-      phase = 'ready';
+      if (next === 'desktop-local') {
+        phase = desktopStatus?.running ? 'ready' : 'idle';
+      } else {
+        phase = 'ready';
+      }
       ctx.setSetting('engine', next);
       renderUi();
     };
@@ -551,13 +706,23 @@ const fimCopilotModule: QmxModule = {
     const renderUi = () => {
       const eng = getEngine();
       pill.classList.toggle('is-ready', phase === 'ready' || phase === 'busy');
-      pill.classList.toggle('is-busy', phase === 'busy');
+      pill.classList.toggle('is-busy', phase === 'loading' || phase === 'busy');
       pill.classList.toggle('is-error', phase === 'error');
 
-      if (phase === 'busy') {
+      if (phase === 'loading') {
+        const pct = progressInfo?.percent ?? 0;
+        label.textContent = pct > 0 && pct < 99 ? `FIM · ${pct}%` : 'FIM · 启动中…';
+      } else if (phase === 'busy') {
         label.textContent = 'FIM · 补全中…';
       } else if (phase === 'error') {
-        label.textContent = 'FIM · 连接异常';
+        label.textContent = 'FIM · 异常';
+      } else if (eng === 'desktop-local') {
+        if (desktopStatus?.running) {
+          const shortBack = desktopStatus.backend?.includes('GPU') ? '本地 GPU' : '本地 CPU';
+          label.textContent = `FIM · ${shortBack}`;
+        } else {
+          label.textContent = 'FIM · 本地未启';
+        }
       } else if (eng === 'rules') {
         label.textContent = 'FIM · 规则';
       } else if (eng === 'ollama') {
@@ -586,13 +751,13 @@ const fimCopilotModule: QmxModule = {
       });
       head.append(title, closeBtn);
 
-      // 3-mode segmented switcher
       const seg = document.createElement('div');
-      seg.className = 'qmx-fim-seg';
+      seg.className = `qmx-fim-seg ${desktop ? 'cols-4' : 'cols-3'}`;
       const modes: Array<{ id: FimEngine; text: string }> = [
+        ...(desktop ? [{ id: 'desktop-local' as const, text: '本地模型' }] : []),
         { id: 'rules', text: '内置规则' },
-        { id: 'ollama', text: '本机 Ollama' },
-        { id: 'openai-api', text: '自定义 API' }
+        { id: 'ollama', text: 'Ollama' },
+        { id: 'openai-api', text: '远程 API' }
       ];
       for (const m of modes) {
         const b = document.createElement('button');
@@ -603,6 +768,156 @@ const fimCopilotModule: QmxModule = {
         seg.appendChild(b);
       }
 
+      pop.append(head, seg);
+
+      if (eng === 'desktop-local' && desktop) {
+        const models = desktopStatus?.models || [
+          { id: 'q4_k_m', name: 'Qmarkdownx-FIM-0.5B (Q4_K_M · 推荐)', filename: 'Qmarkdownx-FIM-0.5B-Q4_K_M.gguf', sizeMb: 398, downloaded: false, path: '', custom: false },
+          { id: 'q8_0', name: 'Qmarkdownx-FIM-0.5B (Q8_0 · 满血精度)', filename: 'Qmarkdownx-FIM-0.5B-Q8_0.gguf', sizeMb: 531, downloaded: false, path: '', custom: false }
+        ];
+        const selId = getDesktopModelId();
+        const curModel = models.find((m) => m.id === selId) || models[0];
+
+        const selectEl = document.createElement('select');
+        selectEl.className = 'qmx-fim-model-select';
+        selectEl.disabled = phase === 'loading';
+        for (const m of models) {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = `${m.name} · ${m.sizeMb} MB${m.downloaded ? ' [已下载]' : ''}`;
+          opt.selected = m.id === curModel.id;
+          selectEl.appendChild(opt);
+        }
+        selectEl.addEventListener('change', () => {
+          ctx.setSetting('desktopModelId', selectEl.value);
+          renderUi();
+        });
+        pop.appendChild(selectEl);
+
+        const meta = document.createElement('div');
+        meta.className = 'qmx-fim-pop-meta';
+        if (phase === 'loading' && progressInfo) {
+          meta.textContent = `状态：${progressInfo.detail}`;
+        } else if (desktopStatus?.running) {
+          const sameModel = desktopStatus.activeModelId === curModel.id;
+          meta.textContent =
+            `引擎：内置 llama-server（${desktopStatus.backend || '本地'} · 端口 ${desktopStatus.port}）\n` +
+            `运行中：${desktopStatus.activeModelId}${sameModel ? '' : '（点击切换启动所选模型）'}` +
+            (lastLatencyMs !== null ? ` · 上次耗时 ${lastLatencyMs} ms` : '');
+        } else {
+          const readyFlag = curModel.downloaded && desktopStatus?.engineInstalled;
+          meta.textContent = readyFlag
+            ? `状态：模型与推理引擎已永久缓存在本地，点击即可秒启`
+            : `状态：首次需下载推理引擎 (~29 MB) 与 ${curModel.sizeMb} MB 权重，永久保存在本机目录`;
+        }
+        pop.appendChild(meta);
+
+        if (phase === 'loading') {
+          const bar = document.createElement('div');
+          bar.className = 'qmx-fim-bar';
+          const fill = document.createElement('div');
+          fill.className = 'qmx-fim-bar-fill';
+          fill.style.width = `${progressInfo?.percent ?? 5}%`;
+          bar.appendChild(fill);
+          pop.appendChild(bar);
+        }
+
+        if (phase === 'error' && lastError) {
+          const errBox = document.createElement('div');
+          errBox.className = 'qmx-fim-err';
+          errBox.textContent = lastError;
+          pop.appendChild(errBox);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'qmx-fim-actions';
+
+        const isCurRunning = desktopStatus?.running && desktopStatus.activeModelId === curModel.id;
+        const canInstantStart = curModel.downloaded && Boolean(desktopStatus?.engineInstalled);
+
+        if (isCurRunning) {
+          const runBtn = document.createElement('button');
+          runBtn.type = 'button';
+          runBtn.className = 'qmx-fim-act is-primary';
+          runBtn.textContent = '立即补全 (Alt+\\)';
+          runBtn.addEventListener('click', () => {
+            popoverOpen = false;
+            pop.hidden = true;
+            ctx.focusEditor();
+            if (activeView) void requestCompletion(activeView, true);
+          });
+          actions.appendChild(runBtn);
+
+          const stopBtn = document.createElement('button');
+          stopBtn.type = 'button';
+          stopBtn.className = 'qmx-fim-act';
+          stopBtn.textContent = '停止释放显存';
+          stopBtn.addEventListener('click', () => void stopDesktopModel());
+          actions.appendChild(stopBtn);
+        } else {
+          const goBtn = document.createElement('button');
+          goBtn.type = 'button';
+          goBtn.className = 'qmx-fim-act is-primary';
+          goBtn.disabled = phase === 'loading';
+          goBtn.textContent =
+            phase === 'loading'
+              ? '正在准备中…'
+              : canInstantStart
+                ? desktopStatus?.running
+                  ? '切换并启动该模型'
+                  : '启动本地模型'
+                : `一键下载并启动 (~${curModel.sizeMb + (desktopStatus?.engineInstalled ? 0 : 29)} MB)`;
+          goBtn.addEventListener('click', () => {
+            if (canInstantStart) {
+              void startCachedDesktopModel(curModel.id, false);
+            } else {
+              void downloadAndStartDesktopModel(curModel.id);
+            }
+          });
+          actions.appendChild(goBtn);
+        }
+
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.className = 'qmx-fim-act';
+        autoBtn.textContent = autoOn ? '停顿触发：开' : '停顿触发：关';
+        autoBtn.addEventListener('click', () => {
+          ctx.setSetting('autoTrigger', !autoOn);
+          renderUi();
+        });
+        actions.appendChild(autoBtn);
+
+        const importBtn = document.createElement('button');
+        importBtn.type = 'button';
+        importBtn.className = 'qmx-fim-act';
+        importBtn.disabled = phase === 'loading';
+        importBtn.textContent = '导入 GGUF';
+        importBtn.addEventListener('click', async () => {
+          try {
+            desktopStatus = await desktopAiImportGguf();
+            renderUi();
+            ctx.toast('已更新本地模型列表');
+          } catch (err) {
+            ctx.toast(`导入失败：${err instanceof Error ? err.message : String(err)}`);
+          }
+        });
+        actions.appendChild(importBtn);
+
+        const openDirBtn = document.createElement('button');
+        openDirBtn.type = 'button';
+        openDirBtn.className = 'qmx-fim-act';
+        openDirBtn.textContent = '模型目录';
+        openDirBtn.addEventListener('click', () => void desktopAiOpenModelsDir());
+        actions.appendChild(openDirBtn);
+
+        const kbd = document.createElement('div');
+        kbd.className = 'qmx-fim-kbd';
+        kbd.textContent = 'Tab 采纳整段 · Alt+→ 逐词采纳 · Esc 取消 · Alt+\\ 手动触发';
+        pop.append(actions, kbd);
+        return;
+      }
+
+      // Non-desktop-local modes (Rules / Ollama / Custom API)
       const meta = document.createElement('div');
       meta.className = 'qmx-fim-pop-meta';
       if (eng === 'rules') {
@@ -620,8 +935,7 @@ const fimCopilotModule: QmxModule = {
           `模型：${getApiModel() || '未配置（请在模块设置填写）'}` +
           (lastLatencyMs !== null ? ` · 上次耗时：${lastLatencyMs} ms` : '');
       }
-
-      pop.append(head, seg, meta);
+      pop.appendChild(meta);
 
       if (lastProbeNote) {
         const tip = document.createElement('div');
@@ -674,7 +988,6 @@ const fimCopilotModule: QmxModule = {
       const kbd = document.createElement('div');
       kbd.className = 'qmx-fim-kbd';
       kbd.textContent = 'Tab 采纳整段 · Alt+→ 逐词采纳 · Esc 取消 · Alt+\\ 手动触发';
-
       pop.append(actions, kbd);
     };
 
@@ -682,7 +995,10 @@ const fimCopilotModule: QmxModule = {
       e.stopPropagation();
       popoverOpen = !popoverOpen;
       pop.hidden = !popoverOpen;
-      if (popoverOpen) renderUi();
+      if (popoverOpen) {
+        renderUi();
+        if (desktop) void syncDesktopStatus();
+      }
     });
 
     const onDocClick = (e: MouseEvent) => {
@@ -693,6 +1009,16 @@ const fimCopilotModule: QmxModule = {
       pop.hidden = true;
     };
     document.addEventListener('click', onDocClick);
+
+    const onAiProgress = (ev: Event) => {
+      const detail = (ev as CustomEvent<DesktopAiProgress>).detail;
+      if (!detail) return;
+      progressInfo = detail;
+      if (phase === 'loading') renderUi();
+    };
+    if (desktop) {
+      window.addEventListener('qmx:ai-progress', onAiProgress);
+    }
 
     wrap.appendChild(pill);
     ctx.registerSlot('statusRight', wrap, 20);
@@ -724,7 +1050,7 @@ const fimCopilotModule: QmxModule = {
       }
     };
 
-    /* ── Completion Dispatch (Rules / Ollama / Custom API) ── */
+    /* ── Completion Dispatch (Desktop Local AI / Rules / Ollama / API) ── */
     const requestCompletion = async (view: EditorView, manual: boolean) => {
       activeView = view;
       const sel = view.state.selection.main;
@@ -736,7 +1062,7 @@ const fimCopilotModule: QmxModule = {
       const suffix = fullDoc.slice(pos, Math.min(fullDoc.length, pos + 500));
       const eng = getEngine();
 
-      // 1) 内置零延迟语法规则引擎
+      // 1) 内置纯规则
       if (eng === 'rules') {
         const reqId = ++reqSeq;
         pendingReqPos = { reqId, pos };
@@ -745,7 +1071,39 @@ const fimCopilotModule: QmxModule = {
         if (suggestion) {
           applyGhostIfCurrent(view, reqId, pos, suggestion);
         } else if (manual) {
-          ctx.toast('当前位置暂无内置规则建议（可切换本机 Ollama 或自定义 API 进行全文续写）');
+          ctx.toast('当前位置暂无内置规则建议（可切换本地模型 / Ollama / 远程 API）');
+        }
+        return;
+      }
+
+      // 2) 桌面内置本地 GGUF 模型（llama-server sidecar）
+      if (eng === 'desktop-local') {
+        if (!desktopStatus?.running) {
+          if (manual) {
+            popoverOpen = true;
+            pop.hidden = false;
+            renderUi();
+            ctx.toast('请先在右下角浮层点击「下载并启动」或「启动本地模型」');
+          }
+          return;
+        }
+        if (!manual && prefix.trim().length < 4) return;
+        const reqId = ++reqSeq;
+        pendingReqPos = { reqId, pos };
+        phase = 'busy';
+        lastError = '';
+        renderUi();
+        try {
+          const res = await desktopAiComplete(prefix, suffix, getMaxTokens());
+          const cleaned = cleanCompletion(res.text, suffix);
+          phase = 'ready';
+          lastLatencyMs = res.latencyMs;
+          renderUi();
+          applyGhostIfCurrent(view, reqId, pos, cleaned);
+        } catch (err) {
+          phase = 'error';
+          lastError = `本地模型推理异常：${err instanceof Error ? err.message : String(err)}`;
+          renderUi();
         }
         return;
       }
@@ -786,7 +1144,6 @@ const fimCopilotModule: QmxModule = {
           const data = (await resp.json()) as { response?: string };
           rawText = String(data.response ?? '');
         } else {
-          // Custom OpenAI / FIM compatible API
           const url = getApiUrl();
           const model = getApiModel();
           if (!url || !model) {
@@ -946,7 +1303,7 @@ const fimCopilotModule: QmxModule = {
       }
 
       const eng = getEngine();
-      // 内置规则几乎 0ms，只需轻微 60ms 抖动避免击键闪屏
+      if (eng === 'desktop-local' && !desktopStatus?.running) return;
       const wait = eng === 'rules' ? 60 : Math.max(150, Math.min(2000, getDebounceMs()));
       debounceTimer = window.setTimeout(() => {
         debounceTimer = null;
@@ -969,28 +1326,67 @@ const fimCopilotModule: QmxModule = {
       }
     });
 
-    ctx.registerCommand({
-      id: 'mod-fim:probe-ollama',
-      title: '测试本机 Ollama 连通性',
-      run: () => {
-        popoverOpen = true;
-        pop.hidden = false;
-        void probeOllama();
-      }
-    });
+    if (desktop) {
+      ctx.registerCommand({
+        id: 'mod-fim:desktop-open-models',
+        title: '打开桌面端本地模型文件夹',
+        run: () => void desktopAiOpenModelsDir()
+      });
+      ctx.registerCommand({
+        id: 'mod-fim:desktop-stop',
+        title: '停止桌面本地 AI 引擎并释放显存',
+        run: () => void stopDesktopModel()
+      });
+    } else {
+      ctx.registerCommand({
+        id: 'mod-fim:probe-ollama',
+        title: '测试本机 Ollama 连通性',
+        run: () => {
+          popoverOpen = true;
+          pop.hidden = false;
+          void probeOllama();
+        }
+      });
+    }
 
     ctx.on('settings:change', (e) => {
       if (e.moduleId !== 'fim-copilot') return;
       lastError = '';
       lastProbeNote = '';
-      phase = 'ready';
+      if (getEngine() === 'desktop-local') {
+        phase = desktopStatus?.running ? 'ready' : 'idle';
+      } else {
+        phase = 'ready';
+      }
       renderUi();
     });
 
     renderUi();
 
+    // 桌面端：检测本地模型目录；若上次已下载且开启了自动唤醒，静默启动 llama-server
+    if (desktop) {
+      void syncDesktopStatus().then((st) => {
+        if (!st) return;
+        const targetId = getDesktopModelId();
+        const found = st.models.find((m) => m.id === targetId);
+        if (
+          getEngine() === 'desktop-local' &&
+          !st.running &&
+          st.engineInstalled &&
+          found?.downloaded &&
+          Boolean(ctx.getSetting('autoStartDesktopAi'))
+        ) {
+          void startCachedDesktopModel(targetId, true);
+        }
+      });
+    }
+
     return () => {
       document.removeEventListener('click', onDocClick);
+      if (desktop) {
+        window.removeEventListener('qmx:ai-progress', onAiProgress);
+        void desktopAiStop().catch(() => {});
+      }
       pop.remove();
       cancelInflight();
     };

@@ -247,3 +247,72 @@ export function desktopSetWindowTitle(title: string): void {
   if (!isTauriDesktop()) return;
   void tauriInvoke('qmx_set_window_title', { title }).catch(() => {});
 }
+
+/* ── Desktop Built-In Local AI (GGUF + Managed llama-server) ── */
+
+export interface DesktopModelInfo {
+  id: string;
+  name: string;
+  filename: string;
+  sizeMb: number;
+  downloaded: boolean;
+  path: string;
+  custom: boolean;
+}
+
+export interface DesktopAiStatus {
+  engineInstalled: boolean;
+  running: boolean;
+  port: number | null;
+  activeModelId: string | null;
+  backend: string | null;
+  modelsDir: string;
+  models: DesktopModelInfo[];
+}
+
+export interface DesktopAiProgress {
+  stage: 'engine' | 'model' | 'starting';
+  percent: number;
+  downloadedMb: number;
+  totalMb: number;
+  detail: string;
+}
+
+export async function desktopAiStatus(): Promise<DesktopAiStatus> {
+  return tauriInvoke<DesktopAiStatus>('qmx_local_ai_status');
+}
+
+export async function desktopAiDownload(modelId: string, hfMirror?: string): Promise<DesktopAiStatus> {
+  return tauriInvoke<DesktopAiStatus>('qmx_local_ai_download', {
+    modelId,
+    hfMirror: hfMirror || 'https://huggingface.co'
+  });
+}
+
+export async function desktopAiStart(modelId: string): Promise<DesktopAiStatus> {
+  return tauriInvoke<DesktopAiStatus>('qmx_local_ai_start', { modelId });
+}
+
+export async function desktopAiStop(): Promise<DesktopAiStatus> {
+  return tauriInvoke<DesktopAiStatus>('qmx_local_ai_stop');
+}
+
+export async function desktopAiComplete(
+  prefix: string,
+  suffix: string,
+  maxTokens: number
+): Promise<{ text: string; latencyMs: number }> {
+  return tauriInvoke<{ text: string; latencyMs: number }>('qmx_local_ai_complete', {
+    prefix,
+    suffix,
+    maxTokens
+  });
+}
+
+export async function desktopAiImportGguf(): Promise<DesktopAiStatus> {
+  return tauriInvoke<DesktopAiStatus>('qmx_local_ai_import_gguf');
+}
+
+export async function desktopAiOpenModelsDir(): Promise<void> {
+  await tauriInvoke('qmx_local_ai_open_models_dir');
+}
