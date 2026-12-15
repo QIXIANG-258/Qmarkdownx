@@ -32,12 +32,12 @@ export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
   {
     manifest: {
       id: 'themes',
-      name: '主题与排版定制',
-      version: '1.0.0',
+      name: '主题、背景与字体',
+      version: '1.2.0',
       author: 'Qmarkdownx Core',
-      description: '4 套高质感主题、字号/行高/栏宽微调、JSON 主题包导入导出与实时自定义 CSS。',
+      description: '4 套纯色主题与自定义背景图自由叠色组合，内置 Maple / JetBrains / Geist / Iosevka 开源字体、排版滑块与自定义 CSS。',
       category: 'appearance',
-      weightHint: '零依赖 ~5 KB'
+      weightHint: '零依赖 ~7 KB'
     },
     load: () => import('./themes')
   },

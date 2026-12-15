@@ -15,6 +15,17 @@
   line-height: var(--qmx-line-height);
   color: var(--qmx-ink);
 }
+[data-qmx-has-bg="1"][data-qmx-paper-card="1"] .qmx-reader-host {
+  padding: 28px 24px 14vh;
+}
+[data-qmx-has-bg="1"][data-qmx-paper-card="1"] .qmx-reader-prose {
+  background: color-mix(in srgb, var(--qmx-bg-elevated) 86%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--qmx-border);
+  border-radius: 14px;
+  padding: 36px 42px 48px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.07);
+}
 .qmx-reader-prose > :first-child { margin-top: 0; }
 .qmx-reader-prose p { margin: 0 0 var(--qmx-para-gap); }
 .qmx-reader-prose h1, .qmx-reader-prose h2, .qmx-reader-prose h3, .qmx-reader-prose h4 {

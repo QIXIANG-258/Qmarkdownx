@@ -11,11 +11,12 @@
   <meta property="og:title" content="Qmarkdownx — 微内核模块化 Markdown 写作机器" />
   <meta property="og:description" content="本体为地基，万物皆模块：单栏实时渲染、纯净阅读、自定义主题 CSS 与开放第三方扩展生态。" />
   <meta property="og:url" content="https://qmarkdownx.qxtime.dev/" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/manifest.webmanifest" />
 </head>
 <body>
-  <div id="app" class="qmx-app"></div>
+  <div id="portal-root" hidden></div>
+  <div id="app" class="qmx-app" hidden></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -117,6 +117,7 @@ export class QmarkdownxKernel {
 
   private onOpenModuleCenterCallback?: () => void;
   private onModulesUpdatedCallback?: () => void;
+  private onNavigatePortalCallback?: (path: string) => void;
   private toastTimer?: number;
   private draftTimer?: number;
 
@@ -129,9 +130,14 @@ export class QmarkdownxKernel {
     this.markdown = this.loadDraft() ?? BARE_WELCOME_MD;
   }
 
-  setUICallbacks(cbs: { onOpenModuleCenter: () => void; onModulesUpdated: () => void }): void {
+  setUICallbacks(cbs: {
+    onOpenModuleCenter: () => void;
+    onModulesUpdated: () => void;
+    onNavigatePortal?: (path: string) => void;
+  }): void {
     this.onOpenModuleCenterCallback = cbs.onOpenModuleCenter;
     this.onModulesUpdatedCallback = cbs.onModulesUpdated;
+    this.onNavigatePortalCallback = cbs.onNavigatePortal;
   }
 
   isOnboarded(): boolean {
@@ -199,9 +205,15 @@ export class QmarkdownxKernel {
     this.rootEl.setAttribute('data-sidebar-open', '0');
     this.rootEl.setAttribute('data-has-status', '0');
 
+    const webHomeLink = !isTauriDesktop()
+      ? `<a class="qmx-brand-home" id="qmx-brand-home" href="/" title="返回 Qmarkdownx 产品主页与使用指南">Qx</a>`
+      : '';
+
     this.rootEl.innerHTML = `
+      <div class="qmx-bg-layer" aria-hidden="true"></div>
       <header class="qmx-topbar">
         <div class="qmx-top-left">
+          ${webHomeLink}
           <button type="button" class="qmx-icon-btn qmx-sidebar-toggle" id="qmx-btn-sidebar" title="切换侧栏 (Ctrl+\\)" aria-label="切换侧栏" hidden>${ICONS.sidebar}</button>
           <div class="qmx-slot" id="slot-topLeft"></div>
           <div class="qmx-doc-title" id="qmx-doc-title">
@@ -277,6 +289,12 @@ export class QmarkdownxKernel {
     });
 
     // Core UI events
+    document.getElementById('qmx-brand-home')?.addEventListener('click', (e) => {
+      if (this.onNavigatePortalCallback) {
+        e.preventDefault();
+        this.onNavigatePortalCallback('/');
+      }
+    });
     document.getElementById('qmx-btn-sidebar')?.addEventListener('click', () => this.toggleSidebar());
     document.getElementById('qmx-btn-open')?.addEventListener('click', () => this.runOpenFile());
     document.getElementById('qmx-btn-save')?.addEventListener('click', () => this.runSave());
@@ -288,6 +306,7 @@ export class QmarkdownxKernel {
 
     // Global keyboard shortcut router (Core + Registered Module Shortcuts)
     window.addEventListener('keydown', (e) => {
+      if (this.rootEl.hidden) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();

@@ -1,58 +1,89 @@
+import './styles/fonts.css';
 import './styles/tokens.css';
-import './styles/core.css';
 
-import { desktopGetStartupFile, isTauriDesktop } from './kernel/desktopBridge';
-import { QmarkdownxKernel } from './kernel/kernelHost';
-import { ModuleCenterController } from './kernel/onboardingAndCenter';
-import { BUILTIN_MODULES } from './modules/registry';
+import { isTauriDesktop } from './kernel/desktopBridge';
 
-async function bootstrap(): Promise<void> {
-  const appEl = document.getElementById('app');
-  if (!appEl) return;
+type AppRoute = 'home' | 'guide' | 'editor';
 
-  // 1. Mount ONLY the ultra-lightweight microkernel foundation
-  const kernel = new QmarkdownxKernel(appEl, BUILTIN_MODULES);
-  const center = new ModuleCenterController(kernel);
+let editorMounted = false;
+let editorMounting: Promise<void> | null = null;
+let portalModulePromise: Promise<typeof import('./portal/portal')> | null = null;
 
-  kernel.setUICallbacks({
-    onOpenModuleCenter: () => center.open(),
-    onModulesUpdated: () => center.refresh()
-  });
+function resolveRoute(pathname: string, search: string): AppRoute {
+  // Desktop app ALWAYS boots straight into the editor — zero landing splash
+  if (isTauriDesktop()) return 'editor';
+  if (new URLSearchParams(search).get('safe') === '1') return 'editor';
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/editor' || clean === '/app') return 'editor';
+  if (clean === '/guide' || clean === '/docs') return 'guide';
+  return 'home';
+}
 
-  kernel.mountCore();
-
-  // Desktop native file drop & startup file / last-file restoration
-  if (isTauriDesktop()) {
-    window.addEventListener('qmx:native-drop', (ev) => {
-      const paths = (ev as CustomEvent<{ paths?: string[] }>).detail?.paths || [];
-      if (paths.length) void kernel.openDesktopPath(paths[0], false);
-    });
+function updateDocumentTitle(route: AppRoute): void {
+  if (route === 'guide') {
+    document.title = '使用指南 — Qmarkdownx';
+  } else if (route === 'home') {
+    document.title = 'Qmarkdownx — 微内核、模块化、开源的 Markdown 写作机器';
   }
+}
 
-  const restoreDesktopFile = async () => {
-    if (!isTauriDesktop()) return;
-    const startup = await desktopGetStartupFile();
-    if (startup) {
-      await kernel.openDesktopPath(startup, false);
-      return;
-    }
-    const lastPath = kernel.getLastDesktopFilePath();
-    if (lastPath) {
-      await kernel.openDesktopPath(lastPath, true);
-    }
-  };
+async function applyRoute(route: AppRoute): Promise<void> {
+  const portalEl = document.getElementById('portal-root');
+  const appEl = document.getElementById('app');
+  if (!portalEl || !appEl) return;
 
-  // 2. First launch: let the user pick their preset with transparent pros/trade-offs
-  if (!kernel.isOnboarded()) {
-    center.showOnboarding();
-    const startup = await desktopGetStartupFile();
-    if (startup) void kernel.openDesktopPath(startup, false);
+  if (route === 'editor') {
+    document.documentElement.classList.remove('qmx-is-portal');
+    document.body.classList.remove('qmx-is-portal');
+    document.documentElement.removeAttribute('data-portal-dark');
+    portalEl.hidden = true;
+    appEl.hidden = false;
+
+    if (!editorMounted && !editorMounting) {
+      editorMounting = (async () => {
+        const { mountEditorApp } = await import('./editorEntry');
+        await mountEditorApp(appEl, (path) => navigate(path));
+        editorMounted = true;
+      })();
+    }
+    if (editorMounting) await editorMounting;
     return;
   }
 
-  // 3. Returning visit: lazily load ONLY the user's enabled modules
-  await kernel.bootEnabledModules();
-  await restoreDesktopFile();
+  // Web Portal (/ or /guide): lazy-load portal without touching CodeMirror!
+  appEl.hidden = true;
+  portalEl.hidden = false;
+  document.documentElement.classList.add('qmx-is-portal');
+  document.body.classList.add('qmx-is-portal');
+  updateDocumentTitle(route);
+
+  if (!portalModulePromise) {
+    portalModulePromise = import('./portal/portal');
+  }
+  const { renderPortal } = await portalModulePromise;
+  renderPortal(portalEl, route, (path) => navigate(path), editorMounted);
+  if (!window.location.hash) {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+}
+
+function navigate(path: string): void {
+  if (isTauriDesktop()) return;
+  const targetUrl = new URL(path, window.location.origin);
+  if (
+    targetUrl.pathname !== window.location.pathname ||
+    targetUrl.search !== window.location.search ||
+    targetUrl.hash !== window.location.hash
+  ) {
+    window.history.pushState({}, '', targetUrl.pathname + targetUrl.search + targetUrl.hash);
+  }
+  const route = resolveRoute(targetUrl.pathname, targetUrl.search);
+  void applyRoute(route).then(() => {
+    if (targetUrl.hash) {
+      const targetEl = document.getElementById(targetUrl.hash.slice(1));
+      targetEl?.scrollIntoView({ behavior: 'smooth' });
+    }
+  });
 }
 
 function reportHostedVisit(): void {
@@ -77,5 +108,9 @@ function reportHostedVisit(): void {
   });
 }
 
-bootstrap();
+window.addEventListener('popstate', () => {
+  void applyRoute(resolveRoute(window.location.pathname, window.location.search));
+});
+
+void applyRoute(resolveRoute(window.location.pathname, window.location.search));
 reportHostedVisit();

@@ -25,9 +25,16 @@
   --qmx-syn-prop: #2c5b6e;
   --qmx-syn-fn: #73488a;
 
-  --qmx-font-body: "PingFang SC", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
-  --qmx-font-heading: var(--qmx-font-body);
-  --qmx-font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --qmx-font-body: "Maple Mono", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  --qmx-font-heading: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Maple Mono", system-ui, sans-serif;
+  --qmx-font-mono: "Maple Mono", "JetBrains Mono", "Geist Mono", "Iosevka", Consolas, monospace;
+
+  /* 自定义背景图 × 纯色主题组合变量 */
+  --qmx-bg-image: none;
+  --qmx-bg-wash: 0.76;
+  --qmx-bg-blur: 4px;
+  --qmx-bg-size: cover;
+  --qmx-bg-repeat: no-repeat;
 
   --qmx-font-size: 16px;
   --qmx-line-height: 1.78;
