@@ -50,4 +50,15 @@ python -X utf8 training/build_fim_dataset.py --target 8000
    - **Cell 3**：加载 `Qwen/Qwen2.5-Coder-0.5B` 基座并跑微调前 30 题 Baseline。
    - **Cell 4**：执行 Target-Only Loss Masking 的 LoRA FIM 微调（免费 T4 约 12–20 分钟，L4 约 6–10 分钟）。
    - **Cell 5**：同屏对比微调前后 30 题结果，并支持自定义光标前后文实时试玩。
-   - **Cell 6**：合并 LoRA 权重，按需导出 **ONNX 4-bit（供 Qmarkdownx 浏览器 WebGPU 模块使用）** 或 **GGUF（供本机 Ollama 使用）**，亦可一键推送至个人 Hugging Face 仓库。
+   - **Cell 6**：合并 LoRA 权重，按需导出 **ONNX 4-bit** 或 **GGUF**，亦可一键推送至个人 Hugging Face 仓库（如 `QIXIANG-259/Qmarkdownx-FIM-0.5B` 或 `QIXIANG-259/Qmarkdownx-FIM-1.5B`）。
+
+---
+
+## Colab 依赖兼容与排错记录
+
+| 现象 / 报错 | 根因 | 已内置修复方案 |
+| --- | --- | --- |
+| `TypeError: TrainingArguments.__init__() got an unexpected keyword argument 'group_by_length'` | Colab 升级至 `transformers 5.27+` 后移除了旧布尔参数 `group_by_length=True`，改为统一采样策略参数 `train_sampling_strategy="group_by_length"`。 | `qmarkdownx_fim_colab.ipynb` Cell 4 已通过 `inspect.signature(TrainingArguments.__init__)` 自动适配 `transformers 5.x` 与 `4.x`（同时兼容 `eval_strategy` / `evaluation_strategy`）。 |
+| `RuntimeError: operator torchvision::nms does not exist`（ONNX 导出阶段） | Colab 预装的 `diffusers` / `torchvision` 与升级后的 `optimum[onnxruntime]` 版本冲突。 | 导出前先卸载 `diffusers torchvision torchaudio` 并在独立子进程运行 `optimum-cli`。 |
+| 1.5B+ 模型导出中间 FP16 ONNX 时触发 Protobuf 2 GB 单文件上限 | 1.5B 模型 FP16 权重约 ~3 GB，超过 ONNX 单文件 2 GB 限制。 | `qmarkdownx_quantize_pack.ipynb` Cell 3 中间 FP16 步骤已改为 `save_as_external_data=True`，随后再量化为单文件 `model_q4f16.onnx`（~1.1 GB）；GGUF 文件名亦自动随 `hf_repo_id` 生成（如 `Qmarkdownx-FIM-1.5B-Q4_K_M.gguf`）。 |
+| `AttributeError: 'list' object has no attribute 'keys'`（`transformers 5.x` 导出的分词器在 4.x / optimum 报错） | `transformers 5.x` 保存的 `extra_special_tokens` 格式变更。 | 合并权重时直接从上游基座复制标准 `tokenizer.json` / `tokenizer_config.json` / `vocab.json` / `merges.txt`，保证 4.x / 5.x / llama.cpp 全兼容。 |
