@@ -19,9 +19,11 @@ tags:
 
 # Qmarkdownx-FIM-0.5B
 
-**Qmarkdownx-FIM-0.5B** 是基于 [`Qwen/Qwen2.5-Coder-0.5B`](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B) 进行 **FIM（Fill-in-the-Middle，光标中间填空）** 专项 LoRA 微调的轻量级 Markdown 写作补全模型，专为开源模块化 Markdown 编辑器 [**Qmarkdownx**](https://qmarkdownx.qxtime.dev/)（[GitHub](https://github.com/QIXIANG-258/Qmarkdownx)）打造。
+**Qmarkdownx-FIM-0.5B** 是基于 [`Qwen/Qwen2.5-Coder-0.5B`](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B) 进行 **FIM（Fill-in-the-Middle，光标中间填空）** 专项 LoRA 微调的超轻量 Markdown 写作补全模型，专为开源模块化 Markdown 编辑器 [**Qmarkdownx**](https://qmarkdownx.qxtime.dev/)（[GitHub](https://github.com/QIXIANG-258/Qmarkdownx)）打造。
 
 模型重点强化了中英混排 Markdown 写作中的**语法闭合与精准停笔能力**：GFM 表格分隔行与单元格填空、行内/块级 LaTeX 公式、代码围栏语言标注与闭合、YAML Front-Matter、列表顺延、链接补全及中文上下文衔接。
+
+> 如需更强的中英语义理解与长段续写精度，可使用同系列高精度版：[**`QIXIANG-259/Qmarkdownx-FIM-1.5B`**](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B)。
 
 ---
 
@@ -81,7 +83,11 @@ tags:
 
 ## 快速使用
 
-### 1. 本机 Ollama + 接入 Qmarkdownx Web 端（推荐）
+### 1. Qmarkdownx Windows 桌面端（内置一键下载，推荐）
+
+打开 **Qmarkdownx Windows 桌面端** → 右上角 **「模块」** 启用 **「FIM 语法补全」** → 点击右下角 `FIM` 状态胶囊，在下拉菜单选择 **`Qmarkdownx-FIM-0.5B (Q4_K_M)`** 或 **`Q8_0`**，点击 **「一键下载并启动」** 即可自动启用 Vulkan GPU 本地离线加速（`Tab` 采纳、`Alt+→` 逐词采纳、`Esc` 取消、`Alt+\` 手动触发）。
+
+### 2. 本机 Ollama + 接入 Qmarkdownx Web 端
 
 下载本仓库 `gguf/` 下的 `Qmarkdownx-FIM-0.5B-Q4_K_M.gguf` 与 `Modelfile` 至同一目录：
 
@@ -89,16 +95,16 @@ tags:
 ollama create qmarkdownx-fim -f Modelfile
 ```
 
-如需从网页版 [**Qmarkdownx**](https://qmarkdownx.qxtime.dev/) 直连本机 Ollama，启动时放行跨域即可：
+如需从网页版 [**Qmarkdownx**](https://qmarkdownx.qxtime.dev/editor) 直连本机 Ollama，启动时放行跨域即可：
 
 ```powershell
 # Windows PowerShell
 $env:OLLAMA_ORIGINS="*"; ollama serve
 ```
 
-打开 https://qmarkdownx.qxtime.dev/ → 右上角 **「模块」** 开启 **「FIM 语法补全」** → 点击右下角状态胶囊切换至 **「本机 Ollama」** 并点击 **「连通测试」**，即可享受毫秒级幽灵字补全（`Tab` 采纳、`Alt+→` 逐词采纳、`Esc` 取消、`Alt+\` 手动触发）。
+打开 https://qmarkdownx.qxtime.dev/editor → 右上角 **「模块」** 开启 **「FIM 语法补全」** → 点击右下角状态胶囊切换至 **「Ollama」** 并点击 **「连通测试」** 即可使用。
 
-### 2. Python (`transformers`) 推理示例
+### 3. Python (`transformers`) 推理示例
 
 ```python
 import torch
@@ -118,7 +124,7 @@ print(tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_token
 # 输出: | --- | --- | --- | --- |
 ```
 
-### 3. Transformers.js（ONNX / WebGPU）
+### 4. Transformers.js（ONNX / WebGPU）
 
 ```javascript
 import { AutoTokenizer, AutoModelForCausalLM } from "@huggingface/transformers";
@@ -135,5 +141,5 @@ const model = await AutoModelForCausalLM.from_pretrained(repo, {
 
 ## 局限性与协议
 
-- 模型体量仅 0.5B，强项在于 **Markdown 语法闭合、LaTeX 公式、代码围栏与上下文短句续写**，并非通用百科问答模型。
+- 模型体量仅 0.5B，强项在于 **Markdown 语法闭合、LaTeX 公式、代码围栏与上下文短句续写**，并非通用百科问答模型；追求更高语义精度推荐同系列 [`QIXIANG-259/Qmarkdownx-FIM-1.5B`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B)。
 - 遵循基座模型 [`Qwen/Qwen2.5-Coder-0.5B`](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B) 的 **Apache-2.0** 协议开源。
