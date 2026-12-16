@@ -1,6 +1,7 @@
 import { Prec, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, keymap } from '@codemirror/view';
 import {
+  desktopAiCancel,
   desktopAiComplete,
   desktopAiDownload,
   desktopAiImportGguf,
@@ -51,6 +52,29 @@ const ghostField = StateField.define<GhostState | null>({
   update(value, tr) {
     for (const e of tr.effects) {
       if (e.is(setGhostEffect)) return e.value;
+    }
+    // Prefix-match anti-flicker: if the user types characters matching the head of the active ghost,
+    // trim the matched prefix smoothly in-place without flashing or re-requesting!
+    if (tr.docChanged && value && tr.selection && tr.selection.main.empty) {
+      let pureMatch: string | null = null;
+      let changeCount = 0;
+      tr.changes.iterChanges((fromA, toA, _fromB, _toB, inserted) => {
+        changeCount++;
+        if (changeCount === 1 && fromA === toA && fromA === value.pos) {
+          pureMatch = inserted.toString();
+        }
+      });
+      if (
+        changeCount === 1 &&
+        pureMatch !== null &&
+        (pureMatch as string).length > 0 &&
+        value.text.startsWith(pureMatch) &&
+        tr.selection.main.head === value.pos + (pureMatch as string).length
+      ) {
+        const rest = value.text.slice((pureMatch as string).length);
+        return rest.length > 0 ? { pos: value.pos + (pureMatch as string).length, text: rest } : null;
+      }
+      return null;
     }
     if (tr.docChanged || tr.selection) {
       return null;
@@ -401,6 +425,85 @@ function shouldAutoTriggerAt(view: EditorView): boolean {
   return true;
 }
 
+type CursorKind = 'code' | 'table' | 'math' | 'yaml' | 'list' | 'prose';
+
+function classifyCursorContext(fullBefore: string, suffix: string): CursorKind {
+  const lines = fullBefore.split('\n');
+  const curLine = lines[lines.length - 1] ?? '';
+  const prevLine = lines.length >= 2 ? lines[lines.length - 2] : '';
+
+  // Inside YAML frontmatter at top of doc
+  if (lines[0]?.trim() === '---' && lines.length >= 2) {
+    const closed = lines.slice(1).some((l) => l.trim() === '---');
+    if (!closed) return 'yaml';
+  }
+  // Inside fenced code block
+  const fences = fullBefore.match(/^[ \t]*```/gm) || [];
+  if (fences.length % 2 === 1) return 'code';
+
+  // Inside block math $$ ... $$
+  const mathBlocks = fullBefore.match(/^[ \t]*\$\$\s*$/gm) || [];
+  if (mathBlocks.length % 2 === 1) return 'math';
+  // Inline math $...$
+  const curMathCount = (curLine.match(/(?<!\\)\$/g) || []).length;
+  if (curMathCount % 2 === 1) return 'math';
+
+  // Inside GFM table
+  const looksTable = (l: string) => l.trim().startsWith('|') && l.includes('|');
+  if (looksTable(curLine) || (curLine.trim() === '' && looksTable(prevLine))) return 'table';
+
+  // Inside list / blockquote
+  if (/^\s*(?:[-*+]|\d+\.|>)\s/.test(curLine) || (curLine.trim() === '' && /^\s*(?:[-*+]|\d+\.|>)\s/.test(prevLine))) {
+    return 'list';
+  }
+  void suffix;
+  return 'prose';
+}
+
+function getContextStops(kind: CursorKind): string[] {
+  if (kind === 'prose') return ['\n\n', '\n#'];
+  if (kind === 'list') return ['\n\n'];
+  return [];
+}
+
+/**
+ * Block-aligned sliding window aligned to 768-token training distribution:
+ * - Prefix <= ~960 chars (~512 tokens), start snapped to 512-char block boundaries
+ *   so llama-server's `cache_prompt: true` maintains ~98% KV Cache hit rate on long docs!
+ * - On long docs (start > 0), prepends a stable H1/H2 outline anchor (frozen per block).
+ * - Suffix <= 240 chars (~140 tokens).
+ */
+function buildFimContext(fullDoc: string, pos: number): { prefix: string; suffix: string; kind: CursorKind } {
+  const PREFIX_TARGET = 960;
+  const BLOCK_STEP = 512;
+  const SUFFIX_MAX = 240;
+
+  const fullBefore = fullDoc.slice(0, pos);
+  const suffix = fullDoc.slice(pos, Math.min(fullDoc.length, pos + SUFFIX_MAX));
+  const kind = classifyCursorContext(fullBefore, suffix);
+
+  if (pos <= PREFIX_TARGET) {
+    return { prefix: fullBefore, suffix, kind };
+  }
+
+  // Snap start down to fixed 512-char boundary so prefix head stays immutable for 512 chars of typing
+  const rawStart = Math.max(0, pos - PREFIX_TARGET);
+  const blockStart = Math.floor(rawStart / BLOCK_STEP) * BLOCK_STEP;
+  const slice = fullDoc.slice(blockStart, pos);
+
+  // Extract a tiny stable outline anchor from text strictly before blockStart (never mutates within a block)
+  const earlier = fullDoc.slice(0, blockStart);
+  const headings = earlier
+    .split('\n')
+    .filter((l) => /^#{1,2}\s+\S/.test(l))
+    .slice(-3)
+    .join('\n')
+    .slice(0, 160);
+
+  const prefix = headings ? `${headings}\n\n${slice}` : slice;
+  return { prefix, suffix, kind };
+}
+
 function nextChunkLength(text: string): number {
   const m = text.match(/^(?:\s+|[\u4e00-\u9fff]{1,4}|[A-Za-z0-9_]+|[^\s\u4e00-\u9fffA-Za-z0-9_]+)/);
   return m ? m[0].length : text.length;
@@ -410,22 +513,22 @@ const fimCopilotModule: QmxModule = {
   manifest: {
     id: 'fim-copilot',
     name: 'FIM 语法补全',
-    version: '2.1.0',
+    version: '2.2.0',
     author: 'Qmarkdownx Core',
     description:
-      '幽灵字补全模块：Web 端提供 0 延迟纯规则、本机 Ollama 与自定义 API；桌面端额外解锁内置本地 GGUF 模型管家（一键下载并自动托管 Qmarkdownx-FIM-0.5B）。',
+      '规则优先抢答 + AI 语义兜底的幽灵字补全：支持块对齐 KV Cache、防闪烁前缀匹配、分场景停笔与桌面端内置 0.5B/1.5B GPU 模型管家。',
     category: 'writing',
-    weightHint: '零依赖 ~6 KB',
+    weightHint: '零依赖 ~7 KB',
     settingsSchema: [
       {
         key: 'engine',
         label: '补全引擎',
-        description: '桌面端推荐使用「本地内置模型」免装 Ollama 直接运行；Web 端推荐「内置规则」或「本机 Ollama」。',
+        description: '桌面端推荐使用「本地内置模型」免装 Ollama 直接运行；Web 端推荐「内置规则」或「本机 Ollama」。AI 模式下确定性语法仍由规则 0ms 优先抢答。',
         type: 'select',
         default: isTauriDesktop() ? 'desktop-local' : 'rules',
         options: [
           ...(isTauriDesktop()
-            ? [{ label: '桌面内置本地模型（自训 Qmarkdownx-FIM-0.5B GGUF）', value: 'desktop-local' }]
+            ? [{ label: '桌面内置本地模型（自训 Qmarkdownx-FIM 0.5B / 1.5B）', value: 'desktop-local' }]
             : []),
           { label: '内置 Markdown 语法规则（0 延迟 / 零依赖）', value: 'rules' },
           { label: '本机 Ollama FIM', value: 'ollama' },
@@ -442,8 +545,8 @@ const fimCopilotModule: QmxModule = {
               options: [
                 { label: '0.5B Q4_K_M · 398 MB（极速轻量）', value: 'q4_k_m' },
                 { label: '0.5B Q8_0 · 531 MB（轻量无损）', value: 'q8_0' },
-                { label: '1.5B Q4_K_M · 940 MB（推荐高精度）', value: '1.5b_q4_k_m' },
-                { label: '1.5B Q8_0 · 1570 MB（1.5B 满血精度）', value: '1.5b_q8_0' }
+                { label: '1.5B Q4_K_M · 986 MB（推荐高精度）', value: '1.5b_q4_k_m' },
+                { label: '1.5B Q8_0 · 1.65 GB（1.5B 满血精度）', value: '1.5b_q8_0' }
               ]
             },
             {
@@ -538,6 +641,7 @@ const fimCopilotModule: QmxModule = {
     let lastLatencyMs: number | null = null;
     let lastError = '';
     let lastProbeNote = '';
+    let lastFixCommand = '';
     let popoverOpen = false;
 
     // Desktop local AI state
@@ -678,29 +782,44 @@ const fimCopilotModule: QmxModule = {
 
     const probeOllama = async () => {
       lastError = '';
-      lastProbeNote = '正在检测本机 Ollama 服务…';
+      lastFixCommand = '';
+      lastProbeNote = '正在诊断本机 Ollama 服务与跨域配置…';
       renderUi();
+      const base = getOllamaUrl().replace(/\/api\/generate\/?$/, '');
+      const want = getOllamaModel();
       try {
-        const base = getOllamaUrl().replace(/\/api\/generate\/?$/, '');
         const resp = await fetch(`${base}/api/tags`);
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = (await resp.json()) as { models?: Array<{ name: string }> };
         const names = (data.models || []).map((m) => m.name);
-        const want = getOllamaModel();
         const found = names.some((n) => n === want || n.startsWith(`${want}:`));
         if (found) {
           phase = 'ready';
           lastProbeNote = `已连通本机 Ollama，检测到模型「${want}」`;
           ctx.toast(`本机 Ollama 已连通（${want}）`);
         } else {
-          lastProbeNote = `已连通 Ollama，但未找到「${want}」（现有 ${names.length} 个模型：${names.slice(0, 3).join(', ') || '无'}）`;
+          phase = 'error';
+          lastProbeNote = '';
+          lastError = `Ollama 服务已运行，但尚未导入模型「${want}」（现有：${names.slice(0, 3).join(', ') || '无'}）。`;
+          lastFixCommand = `ollama create ${want} -f Modelfile`;
         }
-      } catch (err) {
+      } catch {
+        // Distinguish "service running but CORS blocked" vs "service not started" via no-cors probe
+        let corsBlocked = false;
+        try {
+          await fetch(`${base}/api/tags`, { mode: 'no-cors' });
+          corsBlocked = true;
+        } catch {
+          corsBlocked = false;
+        }
         phase = 'error';
         lastProbeNote = '';
-        lastError =
-          `无法连接 ${getOllamaUrl()}（${err instanceof Error ? err.message : String(err)}）。` +
-          `请确认本机已启动 Ollama 并放行跨域：OLLAMA_ORIGINS=*`;
+        if (corsBlocked) {
+          lastError = `诊断结果：本机 Ollama 已在运行，但被浏览器 CORS 拦截。请关闭当前 Ollama 后用下方命令重启并放行跨域：`;
+        } else {
+          lastError = `诊断结果：未检测到本机 Ollama 服务（${base} 无响应）。请先安装并运行下方启动命令：`;
+        }
+        lastFixCommand = `$env:OLLAMA_ORIGINS="*"; ollama serve`;
       }
       renderUi();
     };
@@ -778,8 +897,8 @@ const fimCopilotModule: QmxModule = {
         const models = desktopStatus?.models || [
           { id: 'q4_k_m', name: 'Qmarkdownx-FIM-0.5B (Q4_K_M · 极速轻量)', filename: 'Qmarkdownx-FIM-0.5B-Q4_K_M.gguf', sizeMb: 398, downloaded: false, path: '', custom: false },
           { id: 'q8_0', name: 'Qmarkdownx-FIM-0.5B (Q8_0 · 轻量无损)', filename: 'Qmarkdownx-FIM-0.5B-Q8_0.gguf', sizeMb: 531, downloaded: false, path: '', custom: false },
-          { id: '1.5b_q4_k_m', name: 'Qmarkdownx-FIM-1.5B (Q4_K_M · 推荐高精度)', filename: 'Qmarkdownx-FIM-1.5B-Q4_K_M.gguf', sizeMb: 940, downloaded: false, path: '', custom: false },
-          { id: '1.5b_q8_0', name: 'Qmarkdownx-FIM-1.5B (Q8_0 · 1.5B 满血精度)', filename: 'Qmarkdownx-FIM-1.5B-Q8_0.gguf', sizeMb: 1570, downloaded: false, path: '', custom: false }
+          { id: '1.5b_q4_k_m', name: 'Qmarkdownx-FIM-1.5B (Q4_K_M · 推荐高精度)', filename: 'Qmarkdownx-FIM-1.5B-Q4_K_M.gguf', sizeMb: 986, downloaded: false, path: '', custom: false },
+          { id: '1.5b_q8_0', name: 'Qmarkdownx-FIM-1.5B (Q8_0 · 1.5B 满血精度)', filename: 'Qmarkdownx-FIM-1.5B-Q8_0.gguf', sizeMb: 1650, downloaded: false, path: '', custom: false }
         ];
         const selId = getDesktopModelId();
         const curModel = models.find((m) => m.id === selId) || models[0];
@@ -809,12 +928,19 @@ const fimCopilotModule: QmxModule = {
           meta.textContent =
             `引擎：内置 llama-server（${desktopStatus.backend || '本地'} · 端口 ${desktopStatus.port}）\n` +
             `运行中：${desktopStatus.activeModelId}${sameModel ? '' : '（点击切换启动所选模型）'}` +
-            (lastLatencyMs !== null ? ` · 上次耗时 ${lastLatencyMs} ms` : '');
+            (lastLatencyMs !== null ? ` · 上次耗时 ${lastLatencyMs} ms` : '') +
+            `\n策略：规则 0ms 抢答 + 块对齐 KV Cache · 闲置 10 分钟自动释显存`;
         } else {
           const readyFlag = curModel.downloaded && desktopStatus?.engineInstalled;
+          const hwHint =
+            desktopStatus?.hasGpu === true
+              ? '（检测到 Vulkan GPU，推荐 1.5B-Q4_K_M）'
+              : desktopStatus?.hasGpu === false
+                ? '（CPU 环境，推荐 0.5B-Q4_K_M）'
+                : '';
           meta.textContent = readyFlag
-            ? `状态：模型与推理引擎已永久缓存在本地，点击即可秒启`
-            : `状态：首次需下载推理引擎 (~29 MB) 与 ${curModel.sizeMb} MB 权重，永久保存在本机目录`;
+            ? `状态：模型与引擎已缓存在本地，点击秒启${hwHint}`
+            : `状态：首次需下载推理引擎 (~29 MB) 与 ${curModel.sizeMb} MB 权重${hwHint}`;
         }
         pop.appendChild(meta);
 
@@ -954,6 +1080,23 @@ const fimCopilotModule: QmxModule = {
         const errBox = document.createElement('div');
         errBox.className = 'qmx-fim-err';
         errBox.textContent = lastError;
+        if (lastFixCommand) {
+          const cmdWrap = document.createElement('div');
+          cmdWrap.style.cssText = 'margin-top:6px;display:flex;align-items:center;gap:6px;';
+          const codeEl = document.createElement('code');
+          codeEl.style.cssText =
+            'flex:1;padding:4px 6px;border-radius:4px;background:rgba(0,0,0,0.08);font-family:var(--qmx-font-mono);font-size:10.5px;overflow-x:auto;white-space:nowrap;';
+          codeEl.textContent = lastFixCommand;
+          const cpBtn = document.createElement('button');
+          cpBtn.type = 'button';
+          cpBtn.className = 'qmx-fim-act';
+          cpBtn.textContent = '复制命令';
+          cpBtn.addEventListener('click', () => {
+            void navigator.clipboard?.writeText(lastFixCommand).then(() => ctx.toast('已复制修复命令'));
+          });
+          cmdWrap.append(codeEl, cpBtn);
+          errBox.appendChild(cmdWrap);
+        }
         pop.appendChild(errBox);
       }
 
@@ -1022,8 +1165,16 @@ const fimCopilotModule: QmxModule = {
       progressInfo = detail;
       if (phase === 'loading') renderUi();
     };
+    const onAiIdleUnload = () => {
+      if (desktopStatus) desktopStatus.running = false;
+      phase = 'idle';
+      lastLatencyMs = null;
+      renderUi();
+      ctx.toast('本地 FIM 引擎闲置 10 分钟，已自动释放显存');
+    };
     if (desktop) {
       window.addEventListener('qmx:ai-progress', onAiProgress);
+      window.addEventListener('qmx:ai-idle-unload', onAiIdleUnload);
     }
 
     wrap.appendChild(pill);
@@ -1038,6 +1189,9 @@ const fimCopilotModule: QmxModule = {
       if (inflightAbort) {
         inflightAbort.abort();
         inflightAbort = null;
+      }
+      if (desktop && getEngine() === 'desktop-local' && phase === 'busy') {
+        desktopAiCancel();
       }
       if (phase === 'busy') {
         phase = 'ready';
@@ -1056,7 +1210,7 @@ const fimCopilotModule: QmxModule = {
       }
     };
 
-    /* ── Completion Dispatch (Desktop Local AI / Rules / Ollama / API) ── */
+    /* ── Completion Dispatch (Rule-First Cascade -> Desktop Local AI / Ollama / API) ── */
     const requestCompletion = async (view: EditorView, manual: boolean) => {
       activeView = view;
       const sel = view.state.selection.main;
@@ -1064,25 +1218,28 @@ const fimCopilotModule: QmxModule = {
 
       const pos = sel.head;
       const fullDoc = view.state.doc.toString();
-      const prefix = fullDoc.slice(Math.max(0, pos - 1400), pos);
-      const suffix = fullDoc.slice(pos, Math.min(fullDoc.length, pos + 500));
+      const { prefix, suffix, kind } = buildFimContext(fullDoc, pos);
+      const extraStops = getContextStops(kind);
       const eng = getEngine();
 
-      // 1) 内置纯规则
-      if (eng === 'rules') {
+      // 0) Rule-First Cascade: deterministic Markdown syntax answers at 0ms without touching GPU/API!
+      const ruleHit = suggestByRules(fullDoc.slice(Math.max(0, pos - 600), pos), suffix);
+      if (ruleHit) {
         const reqId = ++reqSeq;
         pendingReqPos = { reqId, pos };
-        const suggestion = suggestByRules(prefix, suffix);
         lastLatencyMs = 0;
-        if (suggestion) {
-          applyGhostIfCurrent(view, reqId, pos, suggestion);
-        } else if (manual) {
+        applyGhostIfCurrent(view, reqId, pos, ruleHit);
+        return;
+      }
+
+      if (eng === 'rules') {
+        if (manual) {
           ctx.toast('当前位置暂无内置规则建议（可切换本地模型 / Ollama / 远程 API）');
         }
         return;
       }
 
-      // 2) 桌面内置本地 GGUF 模型（llama-server sidecar）
+      // 2) 桌面内置本地 GGUF 模型（llama-server sidecar，带块对齐 KV Cache 与实时取消）
       if (eng === 'desktop-local') {
         if (!desktopStatus?.running) {
           if (manual) {
@@ -1100,13 +1257,21 @@ const fimCopilotModule: QmxModule = {
         lastError = '';
         renderUi();
         try {
-          const res = await desktopAiComplete(prefix, suffix, getMaxTokens());
+          const res = await desktopAiComplete(prefix, suffix, getMaxTokens(), extraStops);
+          if (res.cancelled) {
+            if (pendingReqPos?.reqId === reqId) {
+              phase = 'ready';
+              renderUi();
+            }
+            return;
+          }
           const cleaned = cleanCompletion(res.text, suffix);
           phase = 'ready';
           lastLatencyMs = res.latencyMs;
           renderUi();
           applyGhostIfCurrent(view, reqId, pos, cleaned);
         } catch (err) {
+          if (pendingReqPos?.reqId !== reqId) return;
           phase = 'error';
           lastError = `本地模型推理异常：${err instanceof Error ? err.message : String(err)}`;
           renderUi();
@@ -1128,6 +1293,7 @@ const fimCopilotModule: QmxModule = {
 
       try {
         let rawText = '';
+        const mergedStops = ['<|endoftext|>', '<|file_sep|>', '<|fim_prefix|>', ...extraStops];
 
         if (eng === 'ollama') {
           const resp = await fetch(getOllamaUrl(), {
@@ -1142,7 +1308,7 @@ const fimCopilotModule: QmxModule = {
               options: {
                 temperature: 0,
                 num_predict: getMaxTokens(),
-                stop: ['<|endoftext|>', '<|file_sep|>', '<|fim_prefix|>']
+                stop: mergedStops
               }
             })
           });
@@ -1183,7 +1349,7 @@ const fimCopilotModule: QmxModule = {
                 suffix,
                 temperature: 0,
                 max_tokens: getMaxTokens(),
-                stop: ['<|endoftext|>', '<|file_sep|>', '<|fim_prefix|>']
+                stop: mergedStops
               };
 
           const resp = await fetch(url, {
@@ -1297,6 +1463,9 @@ const fimCopilotModule: QmxModule = {
         }
       }
       if (!u.docChanged) return;
+      // Prefix-match anti-flicker: if ghost survived the user's keystroke, keep showing remaining text with zero recompute!
+      if (u.state.field(ghostField, false)) return;
+
       const isUserInput = u.transactions.some((tr) => tr.isUserEvent('input'));
       if (!isUserInput) {
         cancelInflight();
@@ -1309,8 +1478,24 @@ const fimCopilotModule: QmxModule = {
       }
 
       const eng = getEngine();
+      // Cancel previous stale inference immediately while typing new chars
+      if (phase === 'busy') cancelInflight();
       if (eng === 'desktop-local' && !desktopStatus?.running) return;
-      const wait = eng === 'rules' ? 60 : Math.max(150, Math.min(2000, getDebounceMs()));
+
+      // Check deterministic rules immediately at 60ms even when AI engine is active;
+      // for plain flowing prose, apply a gentler non-intrusive debounce gate!
+      const pos = u.state.selection.main.head;
+      const fullDoc = u.state.doc.toString();
+      const quickRule = suggestByRules(fullDoc.slice(Math.max(0, pos - 600), pos), fullDoc.slice(pos, pos + 120));
+      let wait: number;
+      if (eng === 'rules' || quickRule) {
+        wait = 60;
+      } else {
+        const kind = classifyCursorContext(fullDoc.slice(0, pos), fullDoc.slice(pos, pos + 120));
+        const baseWait = Math.max(150, Math.min(2000, getDebounceMs()));
+        wait = kind === 'prose' ? Math.max(660, baseWait + 260) : baseWait;
+      }
+
       debounceTimer = window.setTimeout(() => {
         debounceTimer = null;
         if (activeView && shouldAutoTriggerAt(activeView)) {
@@ -1391,6 +1576,7 @@ const fimCopilotModule: QmxModule = {
       document.removeEventListener('click', onDocClick);
       if (desktop) {
         window.removeEventListener('qmx:ai-progress', onAiProgress);
+        window.removeEventListener('qmx:ai-idle-unload', onAiIdleUnload);
         void desktopAiStop().catch(() => {});
       }
       pop.remove();

@@ -63,6 +63,16 @@ body.qmx-is-portal {
 .qp-shell a {
   color: inherit;
 }
+.qp-shell a.qp-btn-primary,
+.qp-btn-primary {
+  background: var(--qmx-accent);
+  border-color: var(--qmx-accent);
+  color: #faf8f4;
+}
+#portal-root[data-portal-dark="1"] .qp-shell a.qp-btn-primary,
+#portal-root[data-portal-dark="1"] .qp-btn-primary {
+  color: #101814;
+}
 
 /* ── Sticky Top Header ── */
 .qp-nav {
@@ -174,14 +184,6 @@ body.qmx-is-portal {
 .qp-btn:hover {
   border-color: var(--qmx-border-strong);
   transform: translateY(-1px);
-}
-.qp-btn-primary {
-  background: var(--qmx-accent);
-  border-color: var(--qmx-accent);
-  color: #fff;
-}
-#portal-root[data-portal-dark="1"] .qp-btn-primary {
-  color: #101814;
 }
 .qp-btn-primary:hover {
   border-color: var(--qmx-accent);
@@ -582,6 +584,24 @@ body.qmx-is-portal {
   font-size: 12.5px;
   line-height: 1.58;
   color: var(--qmx-ink-muted);
+}
+.qp-mod-tile.is-eco {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--qmx-accent-soft) 45%, var(--qmx-bg-elevated));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qp-mod-tile-link {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qmx-accent) !important;
+  text-decoration: none;
+}
+.qp-mod-tile-link:hover {
+  text-decoration: underline;
 }
 
 /* ── User Guide Layout (/guide) ── */

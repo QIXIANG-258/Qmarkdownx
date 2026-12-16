@@ -263,6 +263,7 @@ export interface DesktopModelInfo {
 export interface DesktopAiStatus {
   engineInstalled: boolean;
   running: boolean;
+  hasGpu?: boolean;
   port: number | null;
   activeModelId: string | null;
   backend: string | null;
@@ -300,13 +301,20 @@ export async function desktopAiStop(): Promise<DesktopAiStatus> {
 export async function desktopAiComplete(
   prefix: string,
   suffix: string,
-  maxTokens: number
-): Promise<{ text: string; latencyMs: number }> {
-  return tauriInvoke<{ text: string; latencyMs: number }>('qmx_local_ai_complete', {
+  maxTokens: number,
+  stop?: string[]
+): Promise<{ text: string; latencyMs: number; cancelled?: boolean }> {
+  return tauriInvoke<{ text: string; latencyMs: number; cancelled?: boolean }>('qmx_local_ai_complete', {
     prefix,
     suffix,
-    maxTokens
+    maxTokens,
+    stop: stop && stop.length ? stop : undefined
   });
+}
+
+export function desktopAiCancel(): void {
+  if (!isTauriDesktop()) return;
+  void tauriInvoke('qmx_local_ai_cancel').catch(() => {});
 }
 
 export async function desktopAiImportGguf(): Promise<DesktopAiStatus> {

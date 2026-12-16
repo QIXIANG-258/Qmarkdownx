@@ -45,6 +45,7 @@ const LS_MOD_STORAGE_PREFIX = 'qmarkdownx:mod:';
 export interface ActiveModuleRecord {
   manifest: QmxModuleManifest;
   disposers: Array<() => void>;
+  setupMs: number;
 }
 
 export interface ModuleErrorRecord {
@@ -587,10 +588,15 @@ export class QmarkdownxKernel {
   private async mountModuleInstance(mod: QmxModule): Promise<void> {
     const disposers: Array<() => void> = [];
     const ctx = this.createModuleContext(mod.manifest, disposers);
+    const t0 = performance.now();
     try {
       const customCleanup = await mod.setup(ctx);
+      const setupMs = Math.max(0, Math.round(performance.now() - t0));
       if (typeof customCleanup === 'function') disposers.push(customCleanup);
-      this.activeModules.set(mod.manifest.id, { manifest: mod.manifest, disposers });
+      this.activeModules.set(mod.manifest.id, { manifest: mod.manifest, disposers, setupMs });
+      if (setupMs > 300) {
+        this.toast(`提示：模块「${mod.manifest.name}」初始化耗时 ${setupMs} ms`);
+      }
       this.syncEditorExtensions();
       this.syncMarkdownLanguages();
       this.syncSidebarUI();
@@ -605,6 +611,79 @@ export class QmarkdownxKernel {
       }
       throw err;
     }
+  }
+
+  getModuleSetupMs(id: string): number | undefined {
+    return this.activeModules.get(id)?.setupMs;
+  }
+
+  /** Export enabled modules + theme/font/bg + all module settings (redacting remote API keys). */
+  exportConfigSnapshot(): string {
+    const moduleStorage: Record<string, unknown> = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(LS_MOD_STORAGE_PREFIX)) continue;
+        const shortKey = k.slice(LS_MOD_STORAGE_PREFIX.length);
+        try {
+          const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+          if (shortKey === 'fim-copilot:settings' && parsed && typeof parsed === 'object') {
+            const safeCopy = { ...(parsed as Record<string, unknown>) };
+            if ('apiKey' in safeCopy) safeCopy.apiKey = '';
+            moduleStorage[shortKey] = safeCopy;
+          } else {
+            moduleStorage[shortKey] = parsed;
+          }
+        } catch {
+          // ignore malformed entry
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return JSON.stringify(
+      {
+        schema: 'qmarkdownx-config-v1',
+        exportedAt: new Date().toISOString(),
+        enabledBuiltins: Array.from(this.enabledBuiltins),
+        moduleStorage
+      },
+      null,
+      2
+    );
+  }
+
+  /** Import a previously exported config snapshot and hot-apply all modules & themes. */
+  async importConfigSnapshot(rawJson: string): Promise<{ enabledCount: number; keysCount: number }> {
+    const data = JSON.parse(rawJson) as {
+      schema?: string;
+      enabledBuiltins?: unknown;
+      moduleStorage?: Record<string, unknown>;
+    };
+    if (!data || data.schema !== 'qmarkdownx-config-v1' || !Array.isArray(data.enabledBuiltins)) {
+      throw new Error('不是有效的 Qmarkdownx 配置快照（需 schema: qmarkdownx-config-v1）');
+    }
+    const validIds = data.enabledBuiltins.filter(
+      (id): id is string => typeof id === 'string' && this.builtinEntries.has(id)
+    );
+    let keysCount = 0;
+    if (data.moduleStorage && typeof data.moduleStorage === 'object') {
+      for (const [shortKey, val] of Object.entries(data.moduleStorage)) {
+        if (!shortKey || shortKey.includes('..')) continue;
+        try {
+          localStorage.setItem(`${LS_MOD_STORAGE_PREFIX}${shortKey}`, JSON.stringify(val));
+          keysCount++;
+        } catch {
+          // ignore quota overflow on optional keys
+        }
+      }
+    }
+    // Unmount all active builtins first so re-enabling picks up freshly imported localStorage state
+    for (const id of Array.from(this.enabledBuiltins)) {
+      await this.disableModule(id);
+    }
+    await this.applyPreset(validIds);
+    return { enabledCount: validIds.length, keysCount };
   }
 
   /* ── Scoped Context Factory (Auto-tracks ALL Disposables) ── */

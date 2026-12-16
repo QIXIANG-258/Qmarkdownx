@@ -4,6 +4,7 @@ language:
   - en
 license: apache-2.0
 base_model: Qwen/Qwen2.5-Coder-0.5B
+base_model_relation: finetune
 library_name: transformers
 pipeline_tag: text-generation
 tags:
@@ -31,14 +32,14 @@ tags:
 
 本仓库同时提供母版权重、本机 Ollama / 桌面端专用 GGUF，以及浏览器 / 端侧 ONNX 多档量化文件，按需取用：
 
-| 路径 | 体积 | 精度 / 格式 | 推荐场景 |
+| 路径 | 体积（HF 十进制） | 精度 / 格式 | 推荐场景 |
 | --- | --- | --- | --- |
-| [`gguf/Qmarkdownx-FIM-0.5B-Q4_K_M.gguf`](./gguf/Qmarkdownx-FIM-0.5B-Q4_K_M.gguf) | **398 MB** | GGUF `Q4_K_M` | **本机 Ollama / 桌面端轻量主力**（几十毫秒响应） |
-| [`gguf/Qmarkdownx-FIM-0.5B-Q8_0.gguf`](./gguf/Qmarkdownx-FIM-0.5B-Q8_0.gguf) | **531 MB** | GGUF `Q8_0` | 本机 Ollama / 桌面端近乎 100% 满血精度 |
-| [`gguf/Modelfile`](./gguf/Modelfile) | < 1 KB | Ollama 配置 | 已内置精确 FIM 停笔符，一条命令导入 |
-| [`onnx/model_q4f16.onnx`](./onnx/model_q4f16.onnx) | **475 MB** | ONNX 4-bit + FP16 嵌入 | WebGPU / ONNX Runtime 轻量化推理 |
-| [`onnx/model_q4.onnx`](./onnx/model_q4.onnx) | **770 MB** | ONNX 4-bit + FP32 嵌入 | WebGPU / WASM CPU 通用兜底 |
-| [`model.safetensors`](./model.safetensors) | **988 MB** | BF16 Safetensors | 完整合并权重母版（二次微调 / 自定义量化） |
+| [`gguf/Qmarkdownx-FIM-0.5B-Q4_K_M.gguf`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B/blob/main/gguf/Qmarkdownx-FIM-0.5B-Q4_K_M.gguf) | **398 MB** | GGUF `Q4_K_M` | **Qmarkdownx 桌面端 / 本机 Ollama 极速轻量主力**（几十毫秒响应） |
+| [`gguf/Qmarkdownx-FIM-0.5B-Q8_0.gguf`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B/blob/main/gguf/Qmarkdownx-FIM-0.5B-Q8_0.gguf) | **531 MB** | GGUF `Q8_0` | 本机 Ollama / 桌面端轻量近乎无损精度 |
+| [`gguf/Modelfile`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B/blob/main/gguf/Modelfile) | < 1 KB | Ollama 配置 | 已内置精确 FIM 停笔符，一条命令导入 |
+| [`onnx/model_q4f16.onnx`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B/blob/main/onnx/model_q4f16.onnx) | **475 MB** | ONNX 4-bit + FP16 嵌入 | WebGPU / ONNX Runtime 轻量化推理（`inputs=51, outputs=49`） |
+| [`onnx/model_q4.onnx`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B/blob/main/onnx/model_q4.onnx) | **770 MB** | ONNX 4-bit + FP32 嵌入 | WebGPU / WASM CPU 通用兜底 |
+| [`model.safetensors`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B/blob/main/model.safetensors) | **988 MB** | BF16 Safetensors | 完整合并权重母版（24 层 · `hidden_size=896`） |
 
 ---
 
@@ -59,7 +60,7 @@ tags:
 
 训练时将 `<|fim_prefix|>` 至 `<|fim_middle|>` 的标签全部置为 `-100`，**仅对真正需要补全的 `{middle}` 与 `<|endoftext|>` 计算交叉熵损失**，迫使模型精准学习在结构闭合处停笔，杜绝复读下文与死循环。
 
-- **微调配置**：LoRA (`r=16`, `alpha=32`, 全部 7 个线性投影层 `q/k/v/o/gate/up/down_proj`)，2 Epochs，`lr=2e-4` (Cosine)，`max_seq_len=768`，Google Colab L4 (`bf16`) 训练完成。
+- **微调配置**：LoRA (`r=16`, `alpha=32`, 全部 7 个线性投影层 `q/k/v/o/gate/up/down_proj`，可训练参数 `8,798,208` / `1.750%`)，2 Epochs（422 步，有效 Batch Size 36），`lr=2e-4` (Cosine)，`max_seq_len=768`，Google Colab L4 (`bf16`) 训练完成并完整合并导出。
 - **完整可复现训练与打包笔记本**：见 [QIXIANG-258/Qmarkdownx/training](https://github.com/QIXIANG-258/Qmarkdownx/tree/main/training)。
 
 ---
@@ -71,7 +72,7 @@ tags:
 | 场景 | 基座原版输出（Before） | 微调后输出（After） |
 | --- | --- | --- |
 | **4 列表头补分隔行** | `\| --- \| --- \| --- \| --- \|\n\| name \| string \| ...`（越界乱写 6 行） | `\| --- \| --- \| --- \| --- \|` |
-| **表格续写新行** | `\n## Markdown\n\n...博客文章、博客文章…`（陷入死循环） | `\| PDF \| \`.pdf\` \| 文档分享 \|` |
+| **表格续写新行** | `\n## Markdown\n\n...博客文章、博客文章…`（陷入死循环） | ``\| PDF \| `.pdf` \| 文档分享 \|`` |
 | **代码块语言标注** | `\ndef add(a, b):\n return a + b...`（复读下文代码） | `python` |
 | **代码块闭合围栏** | `` ```\n\n打开浏览器，访问 localhost 即可预览。 ``（复读下文） | `` ``` `` |
 | **行内欧拉公式** | `e^{i\pi/2} = ...$。因此，$e^{ix} = i$`（算错且写穿 `$`） | `\cos x + i\sin x` |
@@ -85,7 +86,7 @@ tags:
 
 ### 1. Qmarkdownx Windows 桌面端（内置一键下载，推荐）
 
-打开 **Qmarkdownx Windows 桌面端** → 右上角 **「模块」** 启用 **「FIM 语法补全」** → 点击右下角 `FIM` 状态胶囊，在下拉菜单选择 **`Qmarkdownx-FIM-0.5B (Q4_K_M)`** 或 **`Q8_0`**，点击 **「一键下载并启动」** 即可自动启用 Vulkan GPU 本地离线加速（`Tab` 采纳、`Alt+→` 逐词采纳、`Esc` 取消、`Alt+\` 手动触发）。
+打开 **Qmarkdownx Windows 桌面端** → 右上角 **「模块」** 启用 **「FIM 语法补全」** → 点击右下角 `FIM` 状态胶囊，在下拉菜单选择 `Qmarkdownx-FIM-0.5B (Q4_K_M)` 或 `Q8_0`，点击 **「一键下载并启动」** 即可自动启用 Vulkan GPU 本地离线加速（`Tab` 采纳、`Alt+→` 逐词采纳、`Esc` 取消、`Alt+\` 手动触发）。
 
 ### 2. 本机 Ollama + 接入 Qmarkdownx Web 端
 

@@ -201,6 +201,7 @@ const TOKEN_CSS_MAP: Record<string, string> = {
 };
 
 const ICON_PALETTE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="9.5" r="1"/><circle cx="8.5" cy="14" r="1"/><path d="M15 14.5a1.5 1.5 0 0 0 0 3h1a4 4 0 0 0 3.5-5.5"/></svg>';
+const ICON_CLOSE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
 const DEFAULT_BG: BgConfig = {
   mode: 'none',
@@ -360,7 +361,7 @@ const themesModule: QmxModule = {
             <h2>主题、背景与字体</h2>
             <div class="qmx-drawer-sub">纯色主题可与自定义背景图自由叠色搭配</div>
           </div>
-          <button type="button" class="qmx-icon-btn" data-td-close aria-label="关闭">×</button>
+          <button type="button" class="qmx-icon-btn qmx-drawer-close" data-td-close aria-label="关闭" title="关闭 (Esc)">${ICON_CLOSE}</button>
         </div>
         <div class="qmx-drawer-body" data-td-body></div>
       </aside>
@@ -371,11 +372,17 @@ const themesModule: QmxModule = {
     const panel = overlay.querySelector('[data-td-panel]') as HTMLElement;
     const body = overlay.querySelector('[data-td-body]') as HTMLElement;
 
+    let panelOpen = false;
     const setOpen = (open: boolean) => {
+      panelOpen = open;
       bg.classList.toggle('is-open', open);
       panel.classList.toggle('is-open', open);
       if (open) renderPanel();
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && panelOpen) setOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
     bg.addEventListener('click', () => setOpen(false));
     overlay.querySelector('[data-td-close]')?.addEventListener('click', () => setOpen(false));
 
@@ -761,6 +768,7 @@ const themesModule: QmxModule = {
 
     // Clean unmount: restore pure default Paper tokens cleanly!
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       styleEl.remove();
       const root = document.documentElement;
       root.removeAttribute('data-qmx-dark');

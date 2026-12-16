@@ -2,6 +2,7 @@ import type { QmarkdownxKernel } from './kernelHost';
 import type { ModuleCategory, QmxModuleManifest, SettingField } from './types';
 import { PRESET_PROFILES } from '../modules/registry';
 import { COMMUNITY_DEMO_MODULES } from './thirdPartyLoader';
+import { downloadBlob } from './fsCore';
 import { escapeHtml } from './mdLite';
 
 const CATEGORY_LABELS: Record<ModuleCategory, string> = {
@@ -14,6 +15,8 @@ const CATEGORY_LABELS: Record<ModuleCategory, string> = {
 };
 
 type CenterTab = 'builtin' | 'thirdparty' | 'dev';
+
+const ICON_CLOSE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
 export class ModuleCenterController {
   private kernel: QmarkdownxKernel;
@@ -154,7 +157,7 @@ export class ModuleCenterController {
             <h2>模块中心</h2>
             <div class="qmx-drawer-sub">点 ? 查看详细说明 · 点「设置」展开参数</div>
           </div>
-          <button type="button" class="qmx-icon-btn" id="qmx-mc-close" aria-label="关闭">×</button>
+          <button type="button" class="qmx-icon-btn qmx-drawer-close" id="qmx-mc-close" aria-label="关闭" title="关闭 (Esc)">${ICON_CLOSE}</button>
         </div>
         <div class="qmx-drawer-tabs" role="tablist">
           <button type="button" class="qmx-drawer-tab is-active" data-mc-tab="builtin">官方模块</button>
@@ -334,11 +337,25 @@ export class ModuleCenterController {
 
     if (this.centerTab === 'builtin') {
       body.innerHTML = '';
+      const allBuiltins = this.kernel.getBuiltinEntries();
+      const enabledBuiltins = allBuiltins.filter((b) => this.kernel.isModuleEnabled(b.manifest.id));
+      const heavyIds = new Set(['math', 'code-highlight', 'reader', 'table']);
+      const heavyOn = enabledBuiltins.filter((b) => heavyIds.has(b.manifest.id)).length;
+      const weightSummary =
+        enabledBuiltins.length === 0
+          ? '纯裸核 · 0 扩展脚本'
+          : heavyOn === 0
+            ? '零重依赖 · 极速轻载'
+            : `含 ${heavyOn} 项按需语法/渲染包`;
 
-      // Top quick controls: search + preset bar
+      // Top quick controls: light summary bar + search + preset bar
       const topWrap = document.createElement('div');
       topWrap.className = 'qmx-mc-top';
       topWrap.innerHTML = `
+        <div class="qmx-mc-summary">
+          <span>已启用 <strong>${enabledBuiltins.length} / ${allBuiltins.length}</strong> 官方模块</span>
+          <span class="qmx-mc-summary-tag">${escapeHtml(weightSummary)}</span>
+        </div>
         <input type="search" class="qmx-mc-search" id="qmx-mc-search" placeholder="筛选模块名称或用途…" value="${escapeHtml(this.searchQuery)}" />
         <div class="qmx-mc-presets">
           <span class="qmx-mc-preset-label">方案预设</span>
@@ -528,6 +545,10 @@ export class ModuleCenterController {
       body.querySelector('#tp-url-btn')?.addEventListener('click', async () => {
         const url = (body.querySelector('#tp-url-inp') as HTMLInputElement).value.trim();
         if (!url) return;
+        const ok = window.confirm(
+          `安全确认：即将从远程加载第三方脚本：\n${url}\n\n第三方模块与当前页面同权运行（可读取当前文档与本地配置），确认来源可信并继续？`
+        );
+        if (!ok) return;
         try {
           const mf = await this.kernel.installThirdPartyFromUrl(url);
           this.kernel.toast(`已从远程加载模块：${mf.name}`);
@@ -540,6 +561,10 @@ export class ModuleCenterController {
       const codeInp = body.querySelector('#tp-code-inp') as HTMLTextAreaElement;
       codeInp.addEventListener('input', () => (this.draftCode = codeInp.value));
       body.querySelector('#tp-code-install')?.addEventListener('click', async () => {
+        const ok = window.confirm(
+          '安全确认：即将热执行粘贴的 ES Module 代码。\n第三方模块拥有当前页面完整执行权限，确认已核对代码内容？'
+        );
+        if (!ok) return;
         try {
           const mf = await this.kernel.installThirdPartyFromCode(codeInp.value);
           this.kernel.toast(`模块「${mf.name}」已热挂载生效`);
@@ -578,6 +603,17 @@ export class ModuleCenterController {
       </div>
 
       <div class="qmx-mc-group">
+        <div class="qmx-mc-group-title"><span>配置快照（一键迁移 / 分享）</span></div>
+        <p class="qmx-mod-desc" style="margin:0 0 10px;">
+          将「已启用模块 + 主题/背景/字体 + 自定义 CSS + 模块参数」打包为单份 JSON（自动脱敏远程 API Key），跨设备或切换工作流一键还原。
+        </p>
+        <div class="qmx-row-gap" style="flex-wrap:wrap;">
+          <button type="button" class="qmx-btn qmx-btn-outline" id="btn-export-snapshot">导出配置快照 (.json)</button>
+          <button type="button" class="qmx-btn qmx-btn-outline" id="btn-import-snapshot">导入配置快照…</button>
+        </div>
+      </div>
+
+      <div class="qmx-mc-group">
         <div class="qmx-mc-group-title"><span>安全模式与重置引导</span></div>
         <p class="qmx-mod-desc" style="margin:0 0 10px;">
           若第三方脚本异常，随时通过 <code>?safe=1</code> 启动纯裸核安全模式（跳过全部模块），或重开首次方案选择向导。
@@ -588,6 +624,30 @@ export class ModuleCenterController {
         </div>
       </div>
     `;
+
+    body.querySelector('#btn-export-snapshot')?.addEventListener('click', () => {
+      const json = this.kernel.exportConfigSnapshot();
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(json, `qmarkdownx-snapshot-${stamp}.json`, 'application/json');
+      this.kernel.toast('已导出 Qmarkdownx 配置快照（API Key 已自动脱敏）');
+    });
+    body.querySelector('#btn-import-snapshot')?.addEventListener('click', () => {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = '.json,application/json';
+      inp.onchange = async () => {
+        const f = inp.files?.[0];
+        if (!f) return;
+        try {
+          const res = await this.kernel.importConfigSnapshot(await f.text());
+          this.kernel.toast(`快照已还原：${res.enabledCount} 个模块 · ${res.keysCount} 项配置`);
+          this.renderCenter();
+        } catch (err) {
+          this.kernel.toast(`导入快照失败：${(err as Error).message}`);
+        }
+      };
+      inp.click();
+    });
 
     body.querySelector('#btn-reopen-onboard')?.addEventListener('click', () => {
       this.close();
@@ -661,6 +721,7 @@ export class ModuleCenterController {
                   <div class="qmx-mod-info-meta">
                     ${m.weightHint ? `<span class="qmx-mod-weight">${escapeHtml(m.weightHint)}</span>` : ''}
                     <span class="qmx-mod-weight">v${escapeHtml(m.version)}</span>
+                    ${on && this.kernel.getModuleSetupMs(m.id) !== undefined ? `<span class="qmx-mod-weight">启动 ${this.kernel.getModuleSetupMs(m.id)} ms</span>` : ''}
                   </div>
                 </div>`
               : ''
@@ -687,7 +748,7 @@ export class ModuleCenterController {
             this.openSettingsIds.delete(m.id);
             await this.kernel.disableModule(m.id);
           }
-          this.renderBuiltinGroups(container);
+          this.renderCenter();
         });
 
         const settingsForm = this.renderSettingsForm(m);

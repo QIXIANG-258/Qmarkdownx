@@ -4,6 +4,7 @@ language:
   - en
 license: apache-2.0
 base_model: Qwen/Qwen2.5-Coder-1.5B
+base_model_relation: finetune
 library_name: transformers
 pipeline_tag: text-generation
 tags:
@@ -27,13 +28,15 @@ tags:
 
 ## 仓库文件与量化版本一览
 
-| 路径 | 体积 | 精度 / 格式 | 推荐场景 |
+| 路径 | 体积（HF 十进制） | 精度 / 格式 | 推荐场景 |
 | --- | --- | --- | --- |
-| [`gguf/Qmarkdownx-FIM-1.5B-Q4_K_M.gguf`](./gguf/Qmarkdownx-FIM-1.5B-Q4_K_M.gguf) | **940.4 MB** | GGUF `Q4_K_M` | **Qmarkdownx 桌面端 / 本机 Ollama 高精度主力**（RTX / 核显毫秒级响应） |
-| [`gguf/Qmarkdownx-FIM-1.5B-Q8_0.gguf`](./gguf/Qmarkdownx-FIM-1.5B-Q8_0.gguf) | **1,570.3 MB** | GGUF `Q8_0` | 桌面端 / Ollama 近乎 100% 满血精度 |
-| [`gguf/Modelfile`](./gguf/Modelfile) | < 1 KB | Ollama 配置 | 已内置精确 FIM 停笔符，一条命令导入 |
-| [`onnx/model_q4f16.onnx`](./onnx/model_q4f16.onnx) | **1,274.7 MB** | ONNX 4-bit + FP16 嵌入 | ONNX Runtime / WebGPU 端侧推理归档（`inputs=59, outputs=57`） |
-| [`model.safetensors`](./model.safetensors) | **2,944.4 MB** | BF16 Safetensors | 完整合并权重母版（28 层 · `hidden_size=1536`） |
+| [`gguf/Qmarkdownx-FIM-1.5B-Q4_K_M.gguf`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B/blob/main/gguf/Qmarkdownx-FIM-1.5B-Q4_K_M.gguf) | **986 MB** | GGUF `Q4_K_M` | **Qmarkdownx 桌面端 / 本机 Ollama 高精度主力**（RTX / 核显毫秒级响应） |
+| [`gguf/Qmarkdownx-FIM-1.5B-Q8_0.gguf`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B/blob/main/gguf/Qmarkdownx-FIM-1.5B-Q8_0.gguf) | **1.65 GB** | GGUF `Q8_0` | 桌面端 / Ollama 近乎 100% 满血精度 |
+| [`gguf/Modelfile`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B/blob/main/gguf/Modelfile) | < 1 KB | Ollama 配置 | 已内置精确 FIM 停笔符，一条命令导入 |
+| [`onnx/model_q4f16.onnx`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B/blob/main/onnx/model_q4f16.onnx) | **1.34 GB** | ONNX 4-bit + FP16 嵌入 | ONNX Runtime / WebGPU 端侧推理归档（`inputs=59, outputs=57`） |
+| [`model.safetensors`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B/blob/main/model.safetensors) | **3.09 GB** | BF16 Safetensors | 完整合并权重母版（28 层 · `hidden_size=1536`） |
+
+> 注：未单独提供 FP32 嵌入的 `model_q4.onnx`，因 1.5B 词表层保持 FP32 时体积会超过单文件 Protobuf 2 GB 上限；`onnx/model_q4f16.onnx`（1.34 GB）兼顾单文件完整性与精度。
 
 ---
 
@@ -50,7 +53,7 @@ tags:
 
 | 场景 | 基座 1.5B 原版输出（Before） | 微调后 1.5B 输出（After） | 相比 0.5B 的提升 |
 | --- | --- | --- | --- |
-| **快捷键表 `Ctrl + B`** | `加粗 \|\n\| \`Ctrl + U\` \| 下划线`（越界多写一行） | `加粗` | 0.5B 误答 `插入段落`，1.5B 语义精准且停笔干净 |
+| **快捷键表 `Ctrl + B`** | ``加粗 \|\n\| `Ctrl + U` \| 下划线``（越界多写一行） | `加粗` | 0.5B 误答 `插入段落`，1.5B 语义精准且停笔干净 |
 | **4 列表头补分隔行** | `\| --- \| --- \| --- \| --- \|\n\| name \| string...` | `\| --- \| --- \| --- \| --- \|` | 精准收口，零多余行 |
 | **YAML Front-Matter** | `tags: markdown` | `tags: [markdownx, qmarkdownx]` | 标准 YAML 数组格式，贴合上下文项目名 |
 | **行内/块级 LaTeX 公式** | `c^2$，其中 $a$ 和 $b$ 分别为直角边...`（写穿 `$` 展开讲题） | `c^2` / `(y_i - \hat{y}_i)^2` | 精准在公式闭合符前停笔 |
@@ -63,7 +66,7 @@ tags:
 
 ### 1. Qmarkdownx Windows 桌面端（开箱即用，推荐）
 1. 打开 **Qmarkdownx 桌面端** → 右上角「模块」启用 **FIM 语法补全**。
-2. 点击右下角 `FIM` 状态胶囊 → 下拉菜单选择 **`Qmarkdownx-FIM-1.5B (Q4_K_M · 推荐高精度)`** 或 **`Q8_0`**。
+2. 点击右下角 `FIM` 状态胶囊 → 下拉菜单选择 `Qmarkdownx-FIM-1.5B (Q4_K_M · 推荐高精度)` 或 `Q8_0`。
 3. 点击 **「一键下载并启动」**，自动启用本机 Vulkan GPU 加速，离线毫秒级幽灵字补全（`Tab` 采纳、`Alt+→` 逐词采纳、`Esc` 取消、`Alt+\` 手动触发）。
 
 ### 2. 本机 Ollama + 接入 Qmarkdownx Web 端
@@ -99,8 +102,23 @@ print(tokenizer.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_token
 # 输出: 加粗
 ```
 
+### 4. Transformers.js（ONNX / WebGPU）
+
+```javascript
+import { AutoTokenizer, AutoModelForCausalLM } from "@huggingface/transformers";
+
+const repo = "QIXIANG-259/Qmarkdownx-FIM-1.5B";
+const tokenizer = await AutoTokenizer.from_pretrained(repo);
+const model = await AutoModelForCausalLM.from_pretrained(repo, {
+  dtype: "q4f16",
+  device: "webgpu",
+});
+```
+
 ---
 
-## 协议与致谢
+## 局限性与协议
+
+- 模型定位为 **Markdown 语法闭合、LaTeX 公式、代码围栏、YAML 与中英短段写作续写**（FIM），训练序列长度上限 `768` tokens，不建议当作通用百科对话大模型使用；推理时建议将上下文窗口控制在 `Prefix 512 + Suffix 160` tokens 以内以获得最佳停笔精度。
 - 遵循基座模型 [`Qwen/Qwen2.5-Coder-1.5B`](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B) 的 **Apache-2.0** 协议开源。
 - 同系列极速轻量版：[`QIXIANG-259/Qmarkdownx-FIM-0.5B`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B)。

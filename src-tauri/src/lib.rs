@@ -298,6 +298,7 @@ pub fn run() {
             local_ai::qmx_local_ai_start,
             local_ai::qmx_local_ai_stop,
             local_ai::qmx_local_ai_complete,
+            local_ai::qmx_local_ai_cancel,
             local_ai::qmx_local_ai_import_gguf,
             local_ai::qmx_local_ai_open_models_dir,
         ])

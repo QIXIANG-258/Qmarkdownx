@@ -400,6 +400,22 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
               <p>${escapeHtml(b.manifest.description)}</p>
             </article>`
           ).join('')}
+          <article class="qp-mod-tile is-eco">
+            <div class="qp-mod-tile-head">
+              <strong>第三方 ES Module 扩展</strong>
+              <span class="qp-mod-tile-cat">开放生态</span>
+            </div>
+            <p>支持本地 .js/.mjs 文件、远程 ESM URL 与在线代码热加载，导出 manifest 与 setup(ctx) 即可挂载。</p>
+            <a class="qp-mod-tile-link" href="/guide#g-sdk" data-qp-nav="/guide#g-sdk">查看扩展开发契约 →</a>
+          </article>
+          <article class="qp-mod-tile is-eco">
+            <div class="qp-mod-tile-head">
+              <strong>安全模式与配置快照</strong>
+              <span class="qp-mod-tile-cat">可靠兜底</span>
+            </div>
+            <p>任何异常均可通过 ?safe=1 退回纯裸核；模块与主题偏好支持导出为单份 JSON 快照跨设备恢复。</p>
+            <a class="qp-mod-tile-link" href="/editor?safe=1" data-qp-nav="/editor?safe=1">了解裸核安全模式 →</a>
+          </article>
         </div>
         <div class="qp-cta-banner">
           <div>

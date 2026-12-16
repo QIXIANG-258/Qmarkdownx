@@ -55,7 +55,7 @@ const BUILTIN_MODELS: &[BuiltinModelSpec] = &[
         filename: "Qmarkdownx-FIM-1.5B-Q4_K_M.gguf",
         hf_repo: "QIXIANG-259/Qmarkdownx-FIM-1.5B",
         hf_rel_path: "gguf/Qmarkdownx-FIM-1.5B-Q4_K_M.gguf",
-        approx_mb: 940,
+        approx_mb: 986,
     },
     BuiltinModelSpec {
         id: "1.5b_q8_0",
@@ -63,9 +63,11 @@ const BUILTIN_MODELS: &[BuiltinModelSpec] = &[
         filename: "Qmarkdownx-FIM-1.5B-Q8_0.gguf",
         hf_repo: "QIXIANG-259/Qmarkdownx-FIM-1.5B",
         hf_rel_path: "gguf/Qmarkdownx-FIM-1.5B-Q8_0.gguf",
-        approx_mb: 1570,
+        approx_mb: 1650,
     },
 ];
+
+const IDLE_UNLOAD_SECS: u64 = 600; // 10 minutes without completions -> free GPU VRAM automatically
 
 pub struct LocalAiState {
     inner: Mutex<ServerHandle>,
@@ -76,6 +78,9 @@ struct ServerHandle {
     port: Option<u16>,
     active_model_id: Option<String>,
     backend: Option<String>,
+    active_cancel: Option<tokio::sync::oneshot::Sender<()>>,
+    last_used: Instant,
+    watchdog_gen: u64,
 }
 
 impl Default for LocalAiState {
@@ -86,14 +91,28 @@ impl Default for LocalAiState {
                 port: None,
                 active_model_id: None,
                 backend: None,
+                active_cancel: None,
+                last_used: Instant::now(),
+                watchdog_gen: 0,
             }),
         }
     }
 }
 
 impl LocalAiState {
+    pub fn cancel_inflight(&self) {
+        if let Ok(mut guard) = self.inner.lock() {
+            if let Some(tx) = guard.active_cancel.take() {
+                let _ = tx.send(());
+            }
+        }
+    }
+
     pub fn shutdown(&self) {
         if let Ok(mut guard) = self.inner.lock() {
+            if let Some(tx) = guard.active_cancel.take() {
+                let _ = tx.send(());
+            }
             if let Some(mut child) = guard.child.take() {
                 let _ = child.kill();
                 let _ = child.wait();
@@ -101,6 +120,7 @@ impl LocalAiState {
             guard.port = None;
             guard.active_model_id = None;
             guard.backend = None;
+            guard.watchdog_gen = guard.watchdog_gen.wrapping_add(1);
         }
     }
 }
@@ -122,6 +142,7 @@ pub struct ModelInfoPayload {
 pub struct LocalAiStatusPayload {
     pub engine_installed: bool,
     pub running: bool,
+    pub has_gpu: bool,
     pub port: Option<u16>,
     pub active_model_id: Option<String>,
     pub backend: Option<String>,
@@ -134,6 +155,7 @@ pub struct LocalAiStatusPayload {
 pub struct CompleteResultPayload {
     pub text: String,
     pub latency_ms: u64,
+    pub cancelled: bool,
 }
 
 #[derive(Serialize)]
@@ -384,6 +406,21 @@ fn extract_llama_zip(zip_path: &Path, dest_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn is_valid_gguf(path: &Path) -> bool {
+    let Ok(meta) = fs::metadata(path) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() < 50 * 1024 * 1024 {
+        return false;
+    }
+    let Ok(mut f) = fs::File::open(path) else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    use std::io::Read;
+    f.read_exact(&mut magic).is_ok() && &magic == b"GGUF"
+}
+
 fn build_model_list(mdir: &Path) -> Vec<ModelInfoPayload> {
     let mut list = Vec::new();
     let mut known_files = std::collections::HashSet::new();
@@ -391,9 +428,9 @@ fn build_model_list(mdir: &Path) -> Vec<ModelInfoPayload> {
     for spec in BUILTIN_MODELS {
         let p = mdir.join(spec.filename);
         let meta = fs::metadata(&p).ok();
-        let downloaded = meta.as_ref().map(|m| m.is_file() && m.len() > 50 * 1024 * 1024).unwrap_or(false);
+        let downloaded = is_valid_gguf(&p);
         let size_mb = meta
-            .map(|m| (m.len() as f64 / (1024.0 * 1024.0)).round() as u32)
+            .map(|m| (m.len() as f64 / 1_000_000.0).round() as u32)
             .unwrap_or(spec.approx_mb);
         known_files.insert(spec.filename.to_ascii_lowercase());
         list.push(ModelInfoPayload {
@@ -482,9 +519,12 @@ fn snapshot_status(app: &AppHandle, state: &LocalAiState) -> Result<LocalAiStatu
         }
     }
 
+    let has_gpu = Path::new(r"C:\Windows\System32\vulkan-1.dll").is_file();
+
     Ok(LocalAiStatusPayload {
         engine_installed,
         running: guard.child.is_some() && guard.port.is_some(),
+        has_gpu,
         port: guard.port,
         active_model_id: guard.active_model_id.clone(),
         backend: guard.backend.clone(),
@@ -579,14 +619,12 @@ pub async fn qmx_local_ai_download(
         let _ = fs::remove_file(&zip_path);
     }
 
-    // 2. Ensure GGUF model exists
+    // 2. Ensure GGUF model exists & has valid GGUF magic header
     let (model_path, spec_opt) = resolve_model_path(&app, &model_id)?;
-    let already_ready = fs::metadata(&model_path)
-        .map(|m| m.is_file() && m.len() > 50 * 1024 * 1024)
-        .unwrap_or(false);
+    let already_ready = is_valid_gguf(&model_path);
 
     if !already_ready {
-        let spec = spec_opt.ok_or_else(|| "自定义模型文件不存在".to_string())?;
+        let spec = spec_opt.ok_or_else(|| "自定义模型文件不存在或格式无效".to_string())?;
         let base = hf_mirror
             .as_deref()
             .unwrap_or("https://huggingface.co")
@@ -610,6 +648,10 @@ pub async fn qmx_local_ai_download(
             &format!("模型 {}", spec.id.to_uppercase()),
         )
         .await?;
+        if !is_valid_gguf(&model_path) {
+            let _ = fs::remove_file(&model_path);
+            return Err("下载的模型文件头校验失败（非有效 GGUF），请切换镜像源后重试".to_string());
+        }
     }
 
     snapshot_status(&app, &state)
@@ -666,12 +708,40 @@ pub async fn qmx_local_ai_start(
         );
         let mut child = spawn_llama_server(&exe, &model_path, port, ngl)?;
         if wait_server_healthy(&local_client, port, &mut child).await {
-            let mut guard = state.inner.lock().map_err(|_| "状态锁异常".to_string())?;
-            guard.child = Some(child);
-            guard.port = Some(port);
-            guard.active_model_id = Some(model_id);
-            guard.backend = Some(label.to_string());
-            drop(guard);
+            let gen_id = {
+                let mut guard = state.inner.lock().map_err(|_| "状态锁异常".to_string())?;
+                guard.child = Some(child);
+                guard.port = Some(port);
+                guard.active_model_id = Some(model_id);
+                guard.backend = Some(label.to_string());
+                guard.last_used = Instant::now();
+                guard.watchdog_gen = guard.watchdog_gen.wrapping_add(1);
+                guard.watchdog_gen
+            };
+            // Spawn lightweight idle VRAM watchdog (auto-stops llama-server after 10 min idle)
+            let app_wd = app.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(30)).await;
+                    let st = app_wd.state::<LocalAiState>();
+                    let should_unload = {
+                        let Ok(guard) = st.inner.lock() else {
+                            break;
+                        };
+                        if guard.watchdog_gen != gen_id || guard.child.is_none() {
+                            break;
+                        }
+                        guard.last_used.elapsed() >= Duration::from_secs(IDLE_UNLOAD_SECS)
+                    };
+                    if should_unload {
+                        st.shutdown();
+                        if let Some(win) = app_wd.get_webview_window("main") {
+                            let _ = win.eval("window.dispatchEvent(new CustomEvent('qmx:ai-idle-unload'));");
+                        }
+                        break;
+                    }
+                }
+            });
             return snapshot_status(&app, &state);
         }
         let _ = child.kill();
@@ -691,20 +761,48 @@ pub fn qmx_local_ai_stop(
 }
 
 #[tauri::command]
+pub fn qmx_local_ai_cancel(state: State<'_, LocalAiState>) {
+    state.cancel_inflight();
+}
+
+#[tauri::command]
 pub async fn qmx_local_ai_complete(
     state: State<'_, LocalAiState>,
     prefix: String,
     suffix: String,
     max_tokens: Option<u32>,
+    stop: Option<Vec<String>>,
 ) -> Result<CompleteResultPayload, String> {
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
     let port = {
-        let guard = state.inner.lock().map_err(|_| "状态锁异常".to_string())?;
-        guard.port.ok_or_else(|| "本地 AI 引擎尚未启动".to_string())?
+        let mut guard = state.inner.lock().map_err(|_| "状态锁异常".to_string())?;
+        // Cancel any previous stale in-flight completion immediately
+        if let Some(prev) = guard.active_cancel.take() {
+            let _ = prev.send(());
+        }
+        let p = guard.port.ok_or_else(|| "本地 AI 引擎尚未启动".to_string())?;
+        guard.active_cancel = Some(cancel_tx);
+        guard.last_used = Instant::now();
+        p
     };
 
     let t0 = Instant::now();
     let prompt = format!("<|fim_prefix|>{prefix}<|fim_suffix|>{suffix}<|fim_middle|>");
     let n_predict = max_tokens.unwrap_or(40).clamp(4, 128);
+
+    let mut stops: Vec<String> = vec![
+        "<|endoftext|>".to_string(),
+        "<|file_sep|>".to_string(),
+        "<|fim_prefix|>".to_string(),
+        "<|fim_middle|>".to_string(),
+    ];
+    if let Some(extra) = stop {
+        for s in extra {
+            if !s.is_empty() && !stops.contains(&s) {
+                stops.push(s);
+            }
+        }
+    }
 
     #[derive(Serialize)]
     struct ReqBody<'a> {
@@ -712,7 +810,7 @@ pub async fn qmx_local_ai_complete(
         n_predict: u32,
         temperature: f32,
         cache_prompt: bool,
-        stop: [&'a str; 4],
+        stop: &'a [String],
     }
 
     #[derive(Deserialize)]
@@ -722,32 +820,50 @@ pub async fn qmx_local_ai_complete(
 
     let client = build_local_client()?;
     let url = format!("http://127.0.0.1:{port}/completion");
-    let resp = client
-        .post(&url)
-        .json(&ReqBody {
-            prompt: &prompt,
-            n_predict,
-            temperature: 0.0,
-            cache_prompt: true,
-            stop: ["<|endoftext|>", "<|file_sep|>", "<|fim_prefix|>", "<|fim_middle|>"],
-        })
-        .send()
-        .await
-        .map_err(|e| format!("本地推理请求失败: {e}"))?;
+    let req_fut = async {
+        let resp = client
+            .post(&url)
+            .json(&ReqBody {
+                prompt: &prompt,
+                n_predict,
+                temperature: 0.0,
+                cache_prompt: true,
+                stop: &stops,
+            })
+            .send()
+            .await
+            .map_err(|e| format!("本地推理请求失败: {e}"))?;
 
-    if !resp.status().is_success() {
-        return Err(format!("llama-server 返回 HTTP {}", resp.status()));
+        if !resp.status().is_success() {
+            return Err(format!("llama-server 返回 HTTP {}", resp.status()));
+        }
+
+        resp.json::<RespBody>()
+            .await
+            .map_err(|e| format!("解析本地推理响应失败: {e}"))
+    };
+
+    tokio::select! {
+        biased;
+        _ = cancel_rx => {
+            Ok(CompleteResultPayload {
+                text: String::new(),
+                latency_ms: 0,
+                cancelled: true,
+            })
+        }
+        res = req_fut => {
+            let body = res?;
+            if let Ok(mut guard) = state.inner.lock() {
+                guard.last_used = Instant::now();
+            }
+            Ok(CompleteResultPayload {
+                text: body.content.unwrap_or_default(),
+                latency_ms: t0.elapsed().as_millis() as u64,
+                cancelled: false,
+            })
+        }
     }
-
-    let body: RespBody = resp
-        .json()
-        .await
-        .map_err(|e| format!("解析本地推理响应失败: {e}"))?;
-
-    Ok(CompleteResultPayload {
-        text: body.content.unwrap_or_default(),
-        latency_ms: t0.elapsed().as_millis() as u64,
-    })
 }
 
 #[tauri::command]
