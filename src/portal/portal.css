@@ -758,9 +758,17 @@ body.qmx-is-portal {
   background: var(--qmx-bg-surface);
   font-weight: 600;
   color: var(--qmx-ink);
+  white-space: nowrap;
 }
 .qp-guide-table td {
   color: var(--qmx-ink-muted);
+}
+.qp-guide-table td:first-child {
+  white-space: nowrap;
+}
+.qp-guide-table td:nth-child(2) code {
+  white-space: nowrap;
+  display: inline-block;
 }
 .qp-callout {
   margin: 14px 0;
