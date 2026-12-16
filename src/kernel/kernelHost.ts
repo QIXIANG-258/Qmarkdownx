@@ -70,7 +70,7 @@ export const BARE_WELCOME_MD = `# Qmarkdownx
 `;
 
 export class QmarkdownxKernel {
-  readonly version = '0.2.0';
+  readonly version = '0.3.0';
   readonly safeMode: boolean;
 
   private rootEl: HTMLElement;

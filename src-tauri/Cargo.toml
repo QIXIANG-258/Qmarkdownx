@@ -1,6 +1,6 @@
 [package]
 name = "qmarkdownx"
-version = "0.2.0"
+version = "0.3.0"
 description = "Qmarkdownx Desktop — microkernel, modular, ultra-lightweight Markdown writer"
 authors = ["QIXIANG-258"]
 edition = "2021"

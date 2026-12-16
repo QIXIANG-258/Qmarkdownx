@@ -133,7 +133,7 @@ export function renderPortal(
         <a class="qp-brand" href="/" data-qp-nav="/">
           <span class="qp-brand-mark">Qx</span>
           <span>Qmarkdownx</span>
-          <span class="qp-ver">v0.2</span>
+          <span class="qp-ver">v0.3</span>
         </a>
         <nav class="qp-nav-links" aria-label="主导航">
           <a class="qp-nav-link${page === 'home' ? ' is-active' : ''}" href="/" data-qp-nav="/">产品概览</a>
@@ -249,8 +249,8 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
           </p>
           <div class="qp-hero-cta">
             <a class="qp-btn qp-btn-primary qp-btn-lg" href="/editor" data-qp-nav="/editor">${hasEditorMounted ? '继续在线写作' : '立即在线写作'}</a>
-            <a class="qp-btn qp-btn-lg" href="/guide" data-qp-nav="/guide">阅读使用指南</a>
-            <a class="qp-btn qp-btn-lg" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub 源码</a>
+            <a class="qp-btn qp-btn-lg" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">下载 Windows 桌面端</a>
+            <a class="qp-btn qp-btn-lg" href="/guide" data-qp-nav="/guide">使用指南</a>
           </div>
           <div class="qp-metrics">
             <div class="qp-metric"><strong>6.5 MB</strong><span>Windows 原生端</span></div>
@@ -373,7 +373,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
               <li>支持导入你自己在 Colab 训练的任意自定义 GGUF 模型</li>
             </ul>
             <div class="qp-row-gap" style="margin-top:auto;padding-top:8px;flex-wrap:wrap;">
-              <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub 源码</a>
+              <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">下载桌面端 (v0.3.0)</a>
               <a class="qp-btn" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B" target="_blank" rel="noopener">FIM-1.5B 权重</a>
               <a class="qp-btn" href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B" target="_blank" rel="noopener">FIM-0.5B 权重</a>
             </div>

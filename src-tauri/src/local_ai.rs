@@ -259,7 +259,7 @@ fn detect_system_proxy() -> Option<String> {
 
 fn build_download_client() -> Result<reqwest::Client, String> {
     let mut builder = reqwest::Client::builder()
-        .user_agent("Qmarkdownx-Desktop/0.2")
+        .user_agent("Qmarkdownx-Desktop/0.3")
         .connect_timeout(Duration::from_secs(20))
         .timeout(Duration::from_secs(1800));
     if let Some(proxy_url) = detect_system_proxy() {

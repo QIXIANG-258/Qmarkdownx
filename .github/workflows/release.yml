@@ -1,0 +1,107 @@
+name: Release Qmarkdownx Desktop (Windows)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v0.3.0)'
+        required: true
+        default: 'v0.3.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build Tauri 2 Windows app & NSIS installer
+        run: npm run tauri:build
+
+      - name: Package NSIS installer, portable ZIP & SHA256SUMS
+        shell: pwsh
+        run: |
+          $pkg = Get-Content -Raw package.json | ConvertFrom-Json
+          $ver = $pkg.version
+          $out = Join-Path $PWD "release_artifacts"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+
+          # 1. Copy NSIS installer
+          $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS installer not found!" }
+          $nsisDst = Join-Path $out "Qmarkdownx_${ver}_x64-setup.exe"
+          Copy-Item $nsis.FullName $nsisDst -Force
+
+          # 2. Create clean single-binary portable ZIP
+          $portStage = Join-Path $out "_portable_stage"
+          New-Item -ItemType Directory -Force -Path $portStage | Out-Null
+          Copy-Item "src-tauri/target/release/qmarkdownx.exe" (Join-Path $portStage "Qmarkdownx.exe") -Force
+          $zipDst = Join-Path $out "Qmarkdownx_${ver}_x64-portable.zip"
+          Compress-Archive -Path (Join-Path $portStage "Qmarkdownx.exe") -DestinationPath $zipDst -Force
+          Remove-Item $portStage -Recurse -Force
+
+          # 3. Generate SHA256SUMS.txt
+          $lines = @()
+          foreach ($f in @($nsisDst, $zipDst)) {
+            $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLowerInvariant()
+            $name = Split-Path -Leaf $f
+            $lines += "$h  $name"
+          }
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllLines((Join-Path $out "SHA256SUMS.txt"), $lines, $utf8NoBom)
+
+          Get-ChildItem $out | Format-Table Name, @{N='MB';E={[math]::Round($_.Length/1MB, 2)}} -AutoSize
+          Get-Content (Join-Path $out "SHA256SUMS.txt")
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          name: Qmarkdownx ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
+          draft: false
+          prerelease: false
+          body: |
+            ## Qmarkdownx Windows 桌面端正式版
+
+            **本体是一张安静的纸，其余能力皆可插拔。** 本次发布提供 **纯微内核轻量化安装包（~3–4 MB）**，不包含大模型权重；如需本地 GPU 离线 FIM 补全，在应用内启用「FIM 语法补全」即可按需一键下载自训 `0.5B` / `1.5B` GGUF 模型。
+
+            ### 下载说明（二选一）
+            - **`Qmarkdownx_*_x64-setup.exe`（NSIS 安装版 · 推荐）**：中英双语向导、免管理员权限安装、自动注册 `.md` / `.markdown` 双击直开关联与快捷方式。
+            - **`Qmarkdownx_*_x64-portable.zip`（绿色便携版）**：内含单个 `Qmarkdownx.exe`，不写注册表、解压即用。
+            - **`SHA256SUMS.txt`**：安装包 SHA-256 完整性校验值。
+
+            ### 核心特性
+            - **微内核 × 13 官方懒加载模块**：裸核极简写作起步，按需热插拔大纲、纯净阅读、LaTeX 公式、多语言高亮、本地工作区与图片导出，支持配置快照 JSON 一键迁移与 `?safe=1` 安全模式。
+            - **纯色主题 × 自定义背景图叠色 + 四款自托管开源字体**：素纸 / 墨夜 / 报刊 / 冷灰底盘可与本地上传图片或纹理自由融合，内置 **Maple Mono**、**JetBrains Mono**、**Geist Mono**、**Iosevka** 离线字体。
+            - **内置本地 FIM 语法补全管家**：一键下载 `llama-server`（Vulkan GPU / CPU）与自训 [`Qmarkdownx-FIM-0.5B`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B) / [`Qmarkdownx-FIM-1.5B`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B)，支持规则 0ms 抢答、块对齐 KV Cache、前缀匹配防闪烁与闲置 10 分钟自动释显存。
+
+            ### 安全提示（SmartScreen）
+            - 个人开源项目暂未购买商业 EV 代码签名证书，Windows 首次运行可能弹出 SmartScreen 提示，点击 **「更多信息 → 仍要运行」** 即可；你也可以核对 `SHA256SUMS.txt` 或直接克隆本仓库执行 `npm run tauri:build` 自行编译。
+            - 在线体验与使用指南：https://qmarkdownx.qxtime.dev/
+          files: |
+            release_artifacts/*.exe
+            release_artifacts/*.zip
+            release_artifacts/SHA256SUMS.txt
