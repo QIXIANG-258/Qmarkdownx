@@ -1076,21 +1076,22 @@ body.qmx-is-portal {
 .qp-font-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 .qp-font-pill {
   border: 1px solid var(--qp-border);
   background: var(--qp-surface-soft);
   color: var(--qp-ink-secondary);
   font-family: var(--qp-font-sans);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
-  padding: 6px 12px;
+  padding: 5px 9px;
   border-radius: 7px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
   transition: border-color 160ms var(--qp-ease), background-color 160ms var(--qp-ease), color 160ms var(--qp-ease);
 }
 .qp-font-pill:hover {
