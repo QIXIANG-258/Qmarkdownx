@@ -408,34 +408,47 @@ body.qmx-is-portal {
   color: var(--qmx-ink-faint);
 }
 
-/* ── Pillars Grid ── */
-.qp-pillars {
+.qp-inline-link,
+.qp-text-link {
+  color: var(--qmx-accent) !important;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.qp-inline-link:hover,
+.qp-text-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Pillars Grid (3-Column Concise Value Strip) ── */
+.qp-pillars-3 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 .qp-pillar {
-  padding: 24px 24px 22px;
+  padding: 22px 22px 20px;
   border-radius: 12px;
   border: 1px solid var(--qmx-border);
   background: var(--qmx-bg-elevated);
 }
 .qp-pillar-num {
   font-family: var(--qmx-font-mono);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--qmx-accent);
   margin-bottom: 10px;
 }
 .qp-pillar h3 {
   margin: 0 0 8px;
-  font-size: 17.5px;
+  font-size: 17px;
   line-height: 1.35;
 }
 .qp-pillar p {
   margin: 0;
   font-size: 13.8px;
-  line-height: 1.72;
+  line-height: 1.65;
   color: var(--qmx-ink-muted);
 }
 
@@ -529,15 +542,21 @@ body.qmx-is-portal {
   background: var(--qmx-accent-soft);
   color: var(--qmx-accent);
 }
+.qp-ed-pitch {
+  margin: 0;
+  font-size: 14.2px;
+  line-height: 1.65;
+  color: var(--qmx-ink);
+}
 .qp-ed-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  font-size: 13.8px;
-  line-height: 1.6;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.55;
   color: var(--qmx-ink-muted);
 }
 .qp-ed-list li {
@@ -551,57 +570,69 @@ body.qmx-is-portal {
   color: var(--qmx-accent);
   font-family: var(--qmx-font-mono);
 }
-
-/* ── 13 Modules Grid ── */
-.qp-mod-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.qp-mod-tile {
-  padding: 15px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--qmx-border);
-  background: var(--qmx-bg-elevated);
-}
-.qp-mod-tile-head {
+.qp-ed-foot {
+  margin-top: auto;
+  padding-top: 10px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  flex-wrap: wrap;
+  gap: 12px;
 }
-.qp-mod-tile-head strong {
-  font-size: 14px;
+
+/* ── 6-Card Categorized Modules Overview (3x2 Balanced) ── */
+.qp-sec-head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 30px;
 }
-.qp-mod-tile-cat {
-  font-family: var(--qmx-font-mono);
-  font-size: 10.5px;
-  color: var(--qmx-ink-faint);
+.qp-group-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
-.qp-mod-tile p {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.58;
-  color: var(--qmx-ink-muted);
-}
-.qp-mod-tile.is-eco {
-  border-style: dashed;
-  background: color-mix(in srgb, var(--qmx-accent-soft) 45%, var(--qmx-bg-elevated));
+.qp-group-card {
+  padding: 20px 20px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--qmx-border);
+  background: var(--qmx-bg-elevated);
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+.qp-group-card.is-eco {
+  border-style: dashed;
+  background: color-mix(in srgb, var(--qmx-accent-soft) 40%, var(--qmx-bg-elevated));
+}
+.qp-group-card h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.qp-group-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--qmx-ink-muted);
+}
+.qp-chip-row {
+  margin-top: auto;
+  padding-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
-.qp-mod-tile-link {
-  margin-top: auto;
-  padding-top: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--qmx-accent) !important;
-  text-decoration: none;
-}
-.qp-mod-tile-link:hover {
-  text-decoration: underline;
+.qp-mini-chip {
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--qmx-bg-surface);
+  border: 1px solid var(--qmx-border);
+  color: var(--qmx-ink);
 }
 
 /* ── User Guide Layout (/guide) ── */
@@ -793,13 +824,13 @@ body.qmx-is-portal {
 
 @media (max-width: 920px) {
   .qp-hero-grid,
-  .qp-pillars,
+  .qp-pillars-3,
   .qp-compare,
   .qp-typo-box,
   .qp-guide-wrap {
     grid-template-columns: 1fr;
   }
-  .qp-mod-grid {
+  .qp-group-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .qp-metrics {
@@ -816,7 +847,7 @@ body.qmx-is-portal {
   .qp-nav-links {
     display: none;
   }
-  .qp-mod-grid {
+  .qp-group-grid {
     grid-template-columns: 1fr;
   }
   .qp-hero {
