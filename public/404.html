@@ -3,22 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
   <title>404 — Qmarkdownx</title>
   <meta name="robots" content="noindex" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
   <style>
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #faf8f4; color: #1f2421; font: 15px/1.7 "PingFang SC", system-ui, sans-serif; padding: 24px; }
-    main { max-width: 460px; }
-    h1 { margin: 0 0 8px; font-size: 24px; }
-    p { margin: 0 0 20px; color: #545e58; }
-    a { display: inline-block; padding: 8px 14px; border-radius: 7px; background: #1d5642; color: #fff; text-decoration: none; font-size: 13.5px; }
+    :root { --bg:#faf9f5; --ink:#141514; --muted:#5c615d; --line:rgba(20,21,20,.16); --cta-bg:#141514; --cta-fg:#faf9f5; --surface:#fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#090a0b; --ink:#f2f1ed; --muted:#919893; --line:rgba(255,255,255,.18); --cta-bg:#f2f1ed; --cta-fg:#090a0b; --surface:#121416; }
+    }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 15px/1.7 "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif; padding: 24px; }
+    main { max-width: 480px; }
+    .kicker { font: 600 12px/1 ui-monospace, Consolas, monospace; letter-spacing: .12em; color: var(--muted); margin-bottom: 12px; }
+    h1 { margin: 0 0 10px; font-size: 28px; letter-spacing: -.02em; }
+    p { margin: 0 0 24px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 500; }
+    a.primary { background: var(--cta-bg); border-color: var(--cta-bg); color: var(--cta-fg); font-weight: 600; }
   </style>
 </head>
 <body>
   <main>
+    <div class="kicker">404 · PAGE NOT FOUND</div>
     <h1>页面不存在</h1>
-    <p>这个路径下没有文档，回到 Qmarkdownx 素纸工作台继续写作吧。</p>
-    <a href="/">回到 Qmarkdownx</a>
+    <p>这个路径下没有文档，回到 Qmarkdownx 素纸官网、阅读指南或直接进入编辑器继续写作吧。</p>
+    <div class="actions">
+      <a class="primary" href="/">回到官网首页</a>
+      <a href="/editor">在线写作</a>
+      <a href="/guide">使用指南</a>
+    </div>
   </main>
 </body>
 </html>

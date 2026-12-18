@@ -5,6 +5,14 @@
  * Dark toggle:   Stream A (Obsidian Precision Flat)
  * ========================================================================== */
 
+html.qmx-is-portal {
+  color-scheme: light;
+}
+html.qmx-is-portal[data-portal-dark="1"] {
+  color-scheme: dark;
+  background: #090a0b;
+  color: #f2f1ed;
+}
 html.qmx-is-portal,
 body.qmx-is-portal {
   height: auto !important;
@@ -13,11 +21,33 @@ body.qmx-is-portal {
   overflow-y: visible !important;
   margin: 0;
   padding: 0;
-  background: var(--qp-bg);
-  color: var(--qp-ink);
-  font-family: var(--qp-font-sans);
+  background: #faf9f5;
+  color: #141514;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
+  background: #090a0b;
+  color: #f2f1ed;
+}
+.qp-skip {
+  position: fixed;
+  left: 12px;
+  top: 12px;
+  z-index: 99;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: var(--qp-cta-bg);
+  color: var(--qp-cta-fg);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 180ms var(--qp-ease);
+}
+.qp-skip:focus {
+  transform: translateY(0);
 }
 
 #app[hidden],
@@ -33,8 +63,8 @@ body.qmx-is-portal {
   --qp-surface-soft: #f6f4ee;
   --qp-surface-hover: #f0ede5;
   --qp-ink: #141514;
-  --qp-ink-secondary: #4b4f4c;
-  --qp-ink-muted: #7a7f7b;
+  --qp-ink-secondary: #464a47;
+  --qp-ink-muted: #5c615d;
   --qp-border: rgba(20, 21, 20, 0.10);
   --qp-border-strong: rgba(20, 21, 20, 0.22);
   --qp-cta-bg: #141514;
@@ -48,7 +78,7 @@ body.qmx-is-portal {
   --qp-grain-blend: multiply;
   --qp-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --qp-font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --qp-font-mono: "Maple Mono", "JetBrains Mono", "Geist Mono", "Iosevka", ui-monospace, Consolas, monospace;
+  --qp-font-mono: "Maple Mono", ui-monospace, Consolas, monospace;
   min-height: 100vh;
   background: var(--qp-bg);
   color: var(--qp-ink);
@@ -63,8 +93,8 @@ body.qmx-is-portal {
   --qp-surface-soft: #171a1d;
   --qp-surface-hover: #1c2024;
   --qp-ink: #f2f1ed;
-  --qp-ink-secondary: #a1a6a3;
-  --qp-ink-muted: #6d736f;
+  --qp-ink-secondary: #adb3af;
+  --qp-ink-muted: #919893;
   --qp-border: rgba(255, 255, 255, 0.09);
   --qp-border-strong: rgba(255, 255, 255, 0.24);
   --qp-cta-bg: #f2f1ed;
@@ -1300,7 +1330,7 @@ body.qmx-is-portal {
   line-height: 1.65;
   color: var(--qp-ink-muted);
 }
-.qp-footer-col h4 {
+.qp-footer-col h3 {
   margin: 0 0 14px;
   font-family: var(--qp-font-mono);
   font-size: 11.5px;
@@ -1656,6 +1686,33 @@ body.qmx-is-portal {
   }
   .qp-stage-bar {
     flex-wrap: wrap;
+  }
+  .qp-release-pill {
+    white-space: normal;
+    text-align: left;
+    line-height: 1.45;
+    padding: 7px 14px;
+  }
+  .qp-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .qp-btn {
+    min-height: 44px;
+  }
+  .qp-stage-tab,
+  .qp-mini-tab,
+  .qp-swatch-btn,
+  .qp-font-pill {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+  .qp-mod-row {
+    min-height: 46px;
+  }
+  .qp-stage-open {
+    min-height: 40px;
+    padding: 0 4px;
   }
 }
 

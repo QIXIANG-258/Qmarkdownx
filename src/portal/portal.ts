@@ -161,6 +161,9 @@ function isDarkPortal(): boolean {
 function setDarkPortal(root: HTMLElement, dark: boolean): void {
   root.setAttribute('data-portal-dark', dark ? '1' : '0');
   document.documentElement.setAttribute('data-portal-dark', dark ? '1' : '0');
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#090a0b' : '#faf9f5');
   try {
     localStorage.setItem('qmarkdownx:portal-dark', dark ? '1' : '0');
   } catch {
@@ -179,8 +182,7 @@ export function renderPortal(
 
   const cleanups: Array<() => void> = [];
   const dark = isDarkPortal();
-  root.setAttribute('data-portal-dark', dark ? '1' : '0');
-  document.documentElement.setAttribute('data-portal-dark', dark ? '1' : '0');
+  setDarkPortal(root, dark);
 
   const editorLabel = hasEditorMounted ? '返回写作' : '在线写作';
 
@@ -199,7 +201,7 @@ export function renderPortal(
           <a class="qp-nav-link" href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub</a>
         </nav>
         <div class="qp-nav-actions">
-          <button type="button" class="qp-btn qp-icon-btn" id="qp-toggle-dark" title="切换亮/暗外观" aria-label="切换亮/暗外观">${dark ? ICONS.sun : ICONS.moon}</button>
+          <button type="button" class="qp-btn qp-icon-btn" id="qp-toggle-dark" aria-pressed="${dark ? 'true' : 'false'}" title="切换亮/暗外观" aria-label="切换亮/暗外观">${dark ? ICONS.sun : ICONS.moon}</button>
           <a class="qp-btn qp-btn-primary" href="/editor" data-qp-nav="/editor">${editorLabel}</a>
         </div>
       </div>
@@ -218,7 +220,7 @@ export function renderPortal(
             <p>微内核、模块化、开源的 Markdown 写作机器。文档与配置只存于你的设备本地。</p>
           </div>
           <div class="qp-footer-col">
-            <h4>产品</h4>
+            <h3>产品</h3>
             <ul>
               <li><a href="/editor" data-qp-nav="/editor">Web 在线编辑器</a></li>
               <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.3.0)</a></li>
@@ -226,7 +228,7 @@ export function renderPortal(
             </ul>
           </div>
           <div class="qp-footer-col">
-            <h4>使用与文档</h4>
+            <h3>使用与文档</h3>
             <ul>
               <li><a href="/guide#g-editions" data-qp-nav="/guide#g-editions">Web 与桌面端区别</a></li>
               <li><a href="/guide#g-modules" data-qp-nav="/guide#g-modules">13 个官方模块清册</a></li>
@@ -235,7 +237,7 @@ export function renderPortal(
             </ul>
           </div>
           <div class="qp-footer-col">
-            <h4>模型与开源</h4>
+            <h3>模型与开源</h3>
             <ul>
               <li><a href="https://github.com/QIXIANG-258/Qmarkdownx" target="_blank" rel="noopener">GitHub 仓库</a></li>
               <li><a href="https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B" target="_blank" rel="noopener">Qmarkdownx-FIM-1.5B</a></li>
@@ -253,7 +255,7 @@ export function renderPortal(
   `;
 
   const bodyHtml = page === 'guide' ? buildGuideHtml() : buildHomeHtml(hasEditorMounted);
-  root.innerHTML = `<div class="qp-shell">${headerHtml}<main>${bodyHtml}</main>${footerHtml}</div>`;
+  root.innerHTML = `<div class="qp-shell"><a class="qp-skip" href="#qp-main">跳到主要内容</a>${headerHtml}<main id="qp-main">${bodyHtml}</main>${footerHtml}</div>`;
 
   // SPA navigation bindings
   root.querySelectorAll<HTMLAnchorElement>('[data-qp-nav]').forEach((a) => {
@@ -269,7 +271,10 @@ export function renderPortal(
     const next = root.getAttribute('data-portal-dark') !== '1';
     setDarkPortal(root, next);
     const btn = root.querySelector('#qp-toggle-dark');
-    if (btn) btn.innerHTML = next ? ICONS.sun : ICONS.moon;
+    if (btn) {
+      btn.innerHTML = next ? ICONS.sun : ICONS.moon;
+      btn.setAttribute('aria-pressed', next ? 'true' : 'false');
+    }
   });
 
   if (page === 'home') {

@@ -36,6 +36,7 @@ async function applyRoute(route: AppRoute): Promise<void> {
     document.documentElement.classList.remove('qmx-is-portal');
     document.body.classList.remove('qmx-is-portal');
     document.documentElement.removeAttribute('data-portal-dark');
+    document.documentElement.removeAttribute('data-theme');
     portalEl.hidden = true;
     appEl.hidden = false;
 

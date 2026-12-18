@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://qmarkdownx.qxtime.dev/sitemap.xml
