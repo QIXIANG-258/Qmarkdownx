@@ -67,9 +67,57 @@ export const BARE_WELCOME_MD = `# Qmarkdownx
 这是一张安静的纸。直接开始写 Markdown，语法会随光标实时渲染与隐身。
 
 - 点右上角 **新建**（或按 \`Alt + N\`）创建空白 \`.md\`，按 \`Ctrl + O\` 打开本地文件、\`Ctrl + S\` 原地保存
-- 按 \`Ctrl + /\` 在实时写作与纯源码之间切换
+- 按 \`Alt + T\` 在左侧唤出 10 秒 Markdown 语法速查悬浮窗；按 \`Ctrl + /\` 切换写作与源码
 - 点右上角 **模块**，随时按需装配大纲、纯净阅读、主题、公式、代码高亮、图床或第三方扩展
 `;
+
+const SYNTAX_HINT_DURATION_MS = 10_000;
+
+const SYNTAX_HINT_SECTIONS: Array<{
+  group: string;
+  items: Array<{ syntax: string; label: string; key?: string }>;
+}> = [
+  {
+    group: '结构与标题',
+    items: [
+      { syntax: '# ~ ######', label: '1–6 级标题', key: 'Ctrl+1~6' },
+      { syntax: '---', label: '水平分割线' }
+    ]
+  },
+  {
+    group: '行内强调',
+    items: [
+      { syntax: '**粗体**', label: '加粗', key: 'Ctrl+B' },
+      { syntax: '*斜体*', label: '斜体', key: 'Ctrl+I' },
+      { syntax: '~~删除线~~', label: '删除线', key: 'Ctrl+Shift+X' },
+      { syntax: '`代码`', label: '行内代码', key: 'Ctrl+`' }
+    ]
+  },
+  {
+    group: '列表与引用',
+    items: [
+      { syntax: '- / 1.', label: '无序 / 有序列表' },
+      { syntax: '- [ ] / - [x]', label: '可勾选任务清单' },
+      { syntax: '> 引用', label: '块级引用' }
+    ]
+  },
+  {
+    group: '链接、图片与代码',
+    items: [
+      { syntax: '[文字](url)', label: '超链接', key: 'Ctrl+Shift+K' },
+      { syntax: '![图](url)', label: '图片 / Ctrl+V 贴图' },
+      { syntax: '```lang```', label: '围栏代码块' }
+    ]
+  },
+  {
+    group: '扩展语法（按需开启模块）',
+    items: [
+      { syntax: '| A | B |', label: 'GFM 表格' },
+      { syntax: '$x$ / $$...$$', label: 'LaTeX 公式' },
+      { syntax: '--- YAML ---', label: 'YAML 属性卡' }
+    ]
+  }
+];
 
 export class QmarkdownxKernel {
   readonly version = '0.3.0';
@@ -124,6 +172,9 @@ export class QmarkdownxKernel {
   private onNavigatePortalCallback?: (path: string) => void;
   private toastTimer?: number;
   private draftTimer?: number;
+  private syntaxHintEl: HTMLElement | null = null;
+  private syntaxHintTimer?: number;
+  private syntaxHintTick?: number;
 
   constructor(rootEl: HTMLElement, builtins: BuiltinModuleEntry[]) {
     this.rootEl = rootEl;
@@ -318,9 +369,19 @@ export class QmarkdownxKernel {
       if (this.rootEl.hidden) return;
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
-      if ((e.altKey && !mod && !e.shiftKey && key === 'n') || (mod && !e.altKey && !e.shiftKey && key === 'n')) {
+      if ((e.altKey && !mod && !e.shiftKey && (key === 'n' || e.code === 'KeyN')) || (mod && !e.altKey && !e.shiftKey && (key === 'n' || e.code === 'KeyN'))) {
         e.preventDefault();
         void this.runNewFile();
+        return;
+      }
+      if (e.altKey && !mod && !e.shiftKey && (key === 't' || e.code === 'KeyT')) {
+        e.preventDefault();
+        this.toggleSyntaxHint();
+        return;
+      }
+      if (e.key === 'Escape' && this.syntaxHintEl?.classList.contains('is-open')) {
+        e.preventDefault();
+        this.hideSyntaxHint();
         return;
       }
       if (mod && key === 's') {
@@ -365,6 +426,12 @@ export class QmarkdownxKernel {
     });
     this.commands.set('core:open', { id: 'core:open', title: '打开本地 Markdown 文件', shortcut: 'Ctrl+O', run: () => this.runOpenFile() });
     this.commands.set('core:save', { id: 'core:save', title: '保存当前文档', shortcut: 'Ctrl+S', run: () => this.runSave() });
+    this.commands.set('core:syntax-hint', {
+      id: 'core:syntax-hint',
+      title: '显示 / 关闭 Markdown 语法速查提示',
+      shortcut: 'Alt+T',
+      run: () => this.toggleSyntaxHint()
+    });
     this.commands.set('core:live', { id: 'core:live', title: '切换到实时写作（Live）', run: () => this.setActiveView('live') });
     this.commands.set('core:source', { id: 'core:source', title: '切换到纯源码（Source）', shortcut: 'Ctrl+/', run: () => this.setActiveView('source') });
     this.commands.set('core:modules', { id: 'core:modules', title: '打开模块中心', run: () => this.onOpenModuleCenterCallback?.() });
@@ -1331,6 +1398,113 @@ export class QmarkdownxKernel {
     this.toastTimer = window.setTimeout(() => el.classList.remove('is-show'), 2400);
   }
 
+  /* ── Left Floating Markdown Syntax Cheat Sheet (Alt+T, 10s auto-dismiss or click) ── */
+  private ensureSyntaxHintEl(): HTMLElement {
+    if (this.syntaxHintEl) return this.syntaxHintEl;
+    const panel = document.createElement('aside');
+    panel.id = 'qmx-syntax-hint';
+    panel.className = 'qmx-syntax-hint';
+    panel.setAttribute('role', 'complementary');
+    panel.setAttribute('aria-label', 'Markdown 语法速查');
+    panel.setAttribute('aria-hidden', 'true');
+
+    const bodyHtml = SYNTAX_HINT_SECTIONS.map(
+      (sec) => `
+        <div class="qmx-sh-group">
+          <div class="qmx-sh-group-title">${escapeHtml(sec.group)}</div>
+          <ul class="qmx-sh-list">
+            ${sec.items
+              .map(
+                (it) => `
+                  <li class="qmx-sh-item">
+                    <code class="qmx-sh-code">${escapeHtml(it.syntax)}</code>
+                    <span class="qmx-sh-label">${escapeHtml(it.label)}${it.key ? `<kbd class="qmx-sh-kbd">${escapeHtml(it.key)}</kbd>` : ''}</span>
+                  </li>
+                `
+              )
+              .join('')}
+          </ul>
+        </div>
+      `
+    ).join('');
+
+    panel.innerHTML = `
+      <div class="qmx-sh-head">
+        <div class="qmx-sh-title-wrap">
+          <span class="qmx-sh-title">Markdown 语法速查</span>
+          <span class="qmx-sh-timer" data-sh-timer>10s</span>
+        </div>
+        <button type="button" class="qmx-sh-close" data-sh-close title="关闭语法提示 (Alt+T / Esc)" aria-label="关闭语法提示">×</button>
+      </div>
+      <div class="qmx-sh-body">${bodyHtml}</div>
+      <div class="qmx-sh-foot">
+        <span>点击悬浮窗或按 Alt+T 立即关闭</span>
+        <div class="qmx-sh-progress" aria-hidden="true"><span class="qmx-sh-bar" data-sh-bar></span></div>
+      </div>
+    `;
+
+    // Clicking anywhere on the floating card (or the × button) dismisses immediately
+    panel.addEventListener('click', () => this.hideSyntaxHint());
+    this.rootEl.appendChild(panel);
+    this.syntaxHintEl = panel;
+    return panel;
+  }
+
+  showSyntaxHint(): void {
+    const panel = this.ensureSyntaxHintEl();
+    this.clearSyntaxHintTimers();
+
+    const timerEl = panel.querySelector<HTMLElement>('[data-sh-timer]');
+    const barEl = panel.querySelector<HTMLElement>('[data-sh-bar]');
+    const startedAt = Date.now();
+    if (timerEl) timerEl.textContent = '10s';
+
+    // Restart 10s linear shrink animation cleanly
+    if (barEl) {
+      barEl.style.animation = 'none';
+      void barEl.offsetWidth;
+      barEl.style.animation = `qmx-sh-countdown ${SYNTAX_HINT_DURATION_MS}ms linear forwards`;
+    }
+
+    panel.classList.add('is-open');
+    panel.setAttribute('aria-hidden', 'false');
+
+    this.syntaxHintTick = window.setInterval(() => {
+      const remain = Math.max(0, Math.ceil((SYNTAX_HINT_DURATION_MS - (Date.now() - startedAt)) / 1000));
+      if (timerEl) timerEl.textContent = `${remain}s`;
+    }, 250);
+
+    this.syntaxHintTimer = window.setTimeout(() => {
+      this.hideSyntaxHint();
+    }, SYNTAX_HINT_DURATION_MS);
+  }
+
+  hideSyntaxHint(): void {
+    this.clearSyntaxHintTimers();
+    if (!this.syntaxHintEl) return;
+    this.syntaxHintEl.classList.remove('is-open');
+    this.syntaxHintEl.setAttribute('aria-hidden', 'true');
+  }
+
+  toggleSyntaxHint(): void {
+    if (this.syntaxHintEl?.classList.contains('is-open')) {
+      this.hideSyntaxHint();
+    } else {
+      this.showSyntaxHint();
+    }
+  }
+
+  private clearSyntaxHintTimers(): void {
+    if (this.syntaxHintTimer) {
+      window.clearTimeout(this.syntaxHintTimer);
+      this.syntaxHintTimer = undefined;
+    }
+    if (this.syntaxHintTick) {
+      window.clearInterval(this.syntaxHintTick);
+      this.syntaxHintTick = undefined;
+    }
+  }
+
   /* ── Expose Clean Global SDK for Third-Party Developers ── */
   private exposeGlobalSDK(): void {
     (window as unknown as Record<string, unknown>).QMarkdownx = {
@@ -1342,6 +1516,7 @@ export class QmarkdownxKernel {
       getMarkdown: () => this.markdown,
       setMarkdown: (md: string) => this.setMarkdown(md),
       newFile: () => this.runNewFile(),
+      toggleSyntaxHint: () => this.toggleSyntaxHint(),
       insertText: (txt: string) => this.editor.insertText(txt),
       getActiveView: () => this.activeView,
       setActiveView: (v: string) => this.setActiveView(v)

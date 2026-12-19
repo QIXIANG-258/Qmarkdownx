@@ -1290,6 +1290,189 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* Left Floating Markdown Syntax Cheat Sheet (Alt+T) */
+.qmx-syntax-hint {
+  position: fixed;
+  top: calc(var(--qmx-topbar-h) + 14px);
+  left: 14px;
+  width: min(272px, calc(100vw - 28px));
+  max-height: calc(100vh - var(--qmx-topbar-h) - 56px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--qmx-bg-elevated) 96%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--qmx-border-strong);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.14);
+  color: var(--qmx-ink);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateX(-16px);
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s var(--qmx-ease), transform 0.22s var(--qmx-ease), left 0.22s var(--qmx-ease), visibility 0s linear 0.22s;
+  z-index: 65;
+  overflow: hidden;
+  user-select: none;
+}
+.qmx-syntax-hint.is-open {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+  visibility: visible;
+  transition: opacity 0.2s var(--qmx-ease), transform 0.22s var(--qmx-ease), left 0.22s var(--qmx-ease), visibility 0s;
+}
+@media (min-width: 921px) {
+  .qmx-app[data-sidebar-open="1"] .qmx-syntax-hint {
+    left: calc(var(--qmx-sidebar-w) + 14px);
+  }
+}
+.qmx-sh-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 9px 14px;
+  border-bottom: 1px solid var(--qmx-border);
+  background: var(--qmx-bg-surface);
+  flex-shrink: 0;
+}
+.qmx-sh-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.qmx-sh-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--qmx-ink);
+}
+.qmx-sh-timer {
+  font-family: var(--qmx-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--qmx-accent-soft);
+  color: var(--qmx-accent);
+  font-variant-numeric: tabular-nums;
+}
+.qmx-sh-close {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--qmx-ink-muted);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s, color 0.14s;
+}
+.qmx-sh-close:hover {
+  background: var(--qmx-border);
+  color: var(--qmx-ink);
+}
+.qmx-sh-body {
+  padding: 9px 12px 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.qmx-sh-group-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--qmx-ink-faint);
+  margin-bottom: 4px;
+}
+.qmx-sh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.qmx-sh-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2.5px 4px;
+  border-radius: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.qmx-sh-item:hover {
+  background: var(--qmx-bg-surface);
+}
+.qmx-sh-code {
+  font-family: var(--qmx-font-mono);
+  font-size: 11.5px;
+  color: var(--qmx-accent);
+  background: var(--qmx-bg-code);
+  padding: 1px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.qmx-sh-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--qmx-ink-muted);
+  font-size: 11.5px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qmx-sh-kbd {
+  font-family: var(--qmx-font-mono);
+  font-size: 10px;
+  padding: 0 4px;
+  border-radius: 3px;
+  border: 1px solid var(--qmx-border);
+  background: var(--qmx-bg-surface);
+  color: var(--qmx-ink-faint);
+}
+.qmx-sh-foot {
+  position: relative;
+  padding: 7px 14px 9px;
+  border-top: 1px solid var(--qmx-border);
+  background: var(--qmx-bg-surface);
+  font-size: 11px;
+  color: var(--qmx-ink-faint);
+  flex-shrink: 0;
+}
+.qmx-sh-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--qmx-border);
+  overflow: hidden;
+}
+.qmx-sh-bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--qmx-accent);
+  transform-origin: left center;
+}
+@keyframes qmx-sh-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 /* Toast */
 .qmx-toast {
   position: fixed;
@@ -1355,7 +1538,7 @@ textarea {
     color: #111 !important;
   }
   .qmx-topbar, .qmx-sidebar, .qmx-statusbar, .qmx-drawer, .qmx-drawer-backdrop,
-  .qmx-palette-backdrop, .qmx-onboard-backdrop, .qmx-toast, .qmx-editor-host, .qmx-code-copy {
+  .qmx-palette-backdrop, .qmx-onboard-backdrop, .qmx-confirm-backdrop, .qmx-syntax-hint, .qmx-toast, .qmx-editor-host, .qmx-code-copy {
     display: none !important;
   }
   .qmx-print-only { display: block !important; }
