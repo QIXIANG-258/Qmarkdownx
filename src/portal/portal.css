@@ -205,15 +205,15 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 .qp-brand-mark {
   width: 26px;
   height: 26px;
-  border-radius: 6px;
-  background: var(--qp-cta-bg);
-  color: var(--qp-cta-fg);
-  font-family: var(--qp-font-mono);
-  font-size: 12px;
-  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+.qp-brand-mark svg {
+  width: 26px;
+  height: 26px;
+  display: block;
 }
 .qp-ver {
   font-family: var(--qp-font-mono);

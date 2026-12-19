@@ -54,6 +54,7 @@ export interface ModuleErrorRecord {
 }
 
 const ICONS = {
+  brand: '<svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="0" y="0" width="64" height="64" rx="14" fill="#141514"/><rect x="1.25" y="1.25" width="61.5" height="61.5" rx="12.75" stroke="#faf9f5" stroke-opacity="0.18" stroke-width="1.5"/><rect x="13" y="15" width="32" height="32" rx="7" stroke="#faf9f5" stroke-width="5"/><rect x="40" y="10" width="13.5" height="13.5" rx="3" fill="#6fa394" stroke="#141514" stroke-width="2.5"/><path d="M36 39L49 52" stroke="#faf9f5" stroke-width="5.2" stroke-linecap="round"/></svg>',
   sidebar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>',
   open: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/></svg>',
   save: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
@@ -207,7 +208,7 @@ export class QmarkdownxKernel {
     this.rootEl.setAttribute('data-has-status', '0');
 
     const webHomeLink = !isTauriDesktop()
-      ? `<a class="qmx-brand-home" id="qmx-brand-home" href="/" title="返回 Qmarkdownx 产品主页与使用指南">Qx</a>`
+      ? `<a class="qmx-brand-home" id="qmx-brand-home" href="/" title="返回 Qmarkdownx 产品主页与使用指南" aria-label="返回 Qmarkdownx 产品主页与使用指南">${ICONS.brand}</a>`
       : '';
 
     this.rootEl.innerHTML = `

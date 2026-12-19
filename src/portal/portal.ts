@@ -12,6 +12,9 @@ const CATEGORY_TEXT: Record<string, string> = {
   io: '文件与导出'
 };
 
+/* Brand Mark: Scheme B — Microkernel Q + Pluggable Mineral-Teal Module */
+const BRAND_MARK_SVG = `<svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="0" y="0" width="64" height="64" rx="14" fill="#141514"/><rect x="1.25" y="1.25" width="61.5" height="61.5" rx="12.75" stroke="#faf9f5" stroke-opacity="0.18" stroke-width="1.5"/><rect x="13" y="15" width="32" height="32" rx="7" stroke="#faf9f5" stroke-width="5"/><rect x="40" y="10" width="13.5" height="13.5" rx="3" fill="#6fa394" stroke="#141514" stroke-width="2.5"/><path d="M36 39L49 52" stroke="#faf9f5" stroke-width="5.2" stroke-linecap="round"/></svg>`;
+
 /* Unified 1.5px Linear SVG Icons (Lucide-style) */
 const ICONS = {
   sun: `<svg class="qp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
@@ -190,7 +193,7 @@ export function renderPortal(
     <header class="qp-nav">
       <div class="qp-nav-inner">
         <a class="qp-brand" href="/" data-qp-nav="/">
-          <span class="qp-brand-mark">Qx</span>
+          <span class="qp-brand-mark">${BRAND_MARK_SVG}</span>
           <span>Qmarkdownx</span>
           <span class="qp-ver">v0.3</span>
         </a>
@@ -214,7 +217,7 @@ export function renderPortal(
         <div class="qp-footer-grid">
           <div class="qp-footer-brand">
             <a class="qp-brand" href="/" data-qp-nav="/">
-              <span class="qp-brand-mark">Qx</span>
+              <span class="qp-brand-mark">${BRAND_MARK_SVG}</span>
               <span>Qmarkdownx</span>
             </a>
             <p>微内核、模块化、开源的 Markdown 写作机器。文档与配置只存于你的设备本地。</p>

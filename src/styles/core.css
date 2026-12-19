@@ -107,25 +107,28 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  width: 28px;
   height: 28px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid var(--qmx-border);
-  background: var(--qmx-bg-elevated);
-  color: var(--qmx-ink);
-  font-family: var(--qmx-font-mono);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  padding: 0;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
   text-decoration: none;
   flex-shrink: 0;
-  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+  transition: transform 0.16s var(--qmx-ease), box-shadow 0.16s var(--qmx-ease), opacity 0.16s var(--qmx-ease);
+}
+.qmx-brand-home svg {
+  width: 24px;
+  height: 24px;
+  display: block;
 }
 .qmx-brand-home:hover {
-  border-color: var(--qmx-accent);
-  color: var(--qmx-accent);
-  background: var(--qmx-accent-soft);
+  transform: translateY(-0.5px);
+  box-shadow: 0 0 0 2px var(--qmx-accent-soft);
+}
+.qmx-brand-home:focus-visible {
+  outline: 2px solid var(--qmx-accent);
+  outline-offset: 2px;
 }
 
 /* ── Top Bar ── */

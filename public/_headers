@@ -32,6 +32,9 @@
 /favicon.ico
   Cache-Control: public, max-age=604800
 
+/apple-touch-icon.png
+  Cache-Control: public, max-age=604800
+
 /og-cover.png
   Cache-Control: public, max-age=3600
 
