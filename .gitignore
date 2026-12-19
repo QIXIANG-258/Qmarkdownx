@@ -12,4 +12,5 @@ training/raw_synth/
 training/data/train.jsonl
 training/data/val.jsonl
 training/data/*.zip
+release/
 release-*/
