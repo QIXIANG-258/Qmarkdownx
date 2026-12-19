@@ -1044,6 +1044,7 @@ function buildGuideHtml(): string {
                 <tr><th>快捷键</th><th>功能</th><th>说明</th></tr>
               </thead>
               <tbody>
+                <tr><td><code>Alt + N</code></td><td>新建空白 <code>.md</code></td><td>一键重置为空白草稿（有未保存改动时先提示；桌面端亦支持 <code>Ctrl + N</code>）</td></tr>
                 <tr><td><code>Ctrl + O</code></td><td>打开本地 <code>.md</code> 文件</td><td>桌面端调用原生对话框，Web 端支持现代文件句柄</td></tr>
                 <tr><td><code>Ctrl + S</code></td><td>原地保存</td><td>已打开本地文件时直接静默写回磁盘</td></tr>
                 <tr><td><code>Ctrl + /</code></td><td>写作 / 源码切换</td><td>随时查看原始 Markdown 纯文本</td></tr>

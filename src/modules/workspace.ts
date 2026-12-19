@@ -116,14 +116,27 @@ const workspaceModule: QmxModule = {
     const createNewMd = async () => {
       const root = ctx.getWorkspaceRoot();
       if (!root) {
-        ctx.setMarkdown('# 未命名文档\n\n', { fileName: '未命名.md', fileHandle: undefined, markDirty: false });
-        ctx.toast('已新建空白草稿');
+        await ctx.runNewFile();
         return;
       }
-      const raw = window.prompt('输入新 Markdown 文件名：', '新文章.md');
+      const raw = window.prompt('在当前工作区新建 Markdown 文件名：', '新文章.md');
       if (!raw?.trim()) return;
       const clean = raw.trim().replace(/[\\/:*?"<>|]/g, '-');
       const name = clean.endsWith('.md') ? clean : `${clean}.md`;
+      // Guard against accidentally overwriting an existing file in the mounted directory
+      try {
+        const existing = await root.getFileHandle(name, { create: false });
+        const openExisting = window.confirm(`文件「${name}」已存在，直接打开它吗？（点击取消则放弃新建）`);
+        if (openExisting) {
+          const text = await (await existing.getFile()).text();
+          ctx.setMarkdown(text, { fileName: existing.name, fileHandle: existing, markDirty: false });
+          renderPane();
+          ctx.toast(`已打开 ${existing.name}`);
+        }
+        return;
+      } catch {
+        // File does not exist yet — safe to create
+      }
       const fh = await root.getFileHandle(name, { create: true });
       const initial = `# ${name.replace(/\.md$/i, '')}\n\n`;
       const w = await fh.createWritable();
@@ -220,7 +233,7 @@ const workspaceModule: QmxModule = {
 
     ctx.on('doc:load', renderPane);
     ctx.registerCommand({ id: 'mod-workspace:open-dir', title: '挂载本地文件夹工作区', run: openFolder });
-    ctx.registerCommand({ id: 'mod-workspace:new-file', title: '新建 Markdown 文档', run: createNewMd });
+    ctx.registerCommand({ id: 'mod-workspace:new-file', title: '在当前工作区文件夹新建 .md', run: createNewMd });
     ctx.registerCommand({ id: 'mod-workspace:refresh', title: '刷新文件夹目录树', run: refreshTree });
 
     // 桌面端启动自动恢复上次打开的本地工作区（无需反复弹窗授权）

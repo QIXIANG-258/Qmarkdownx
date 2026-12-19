@@ -27,7 +27,7 @@ import {
   isTauriDesktop
 } from './desktopBridge';
 import { openLocalMarkdown, saveLocalMarkdown } from './fsCore';
-import { escapeHtml } from './mdLite';
+import { escapeHtml, parseFrontMatter } from './mdLite';
 import {
   evaluateModuleCode,
   fetchModuleFromUrl,
@@ -56,6 +56,7 @@ export interface ModuleErrorRecord {
 const ICONS = {
   brand: '<svg width="24" height="24" viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="0" y="0" width="64" height="64" rx="14" fill="#141514"/><rect x="1.25" y="1.25" width="61.5" height="61.5" rx="12.75" stroke="#faf9f5" stroke-opacity="0.18" stroke-width="1.5"/><rect x="13" y="15" width="32" height="32" rx="7" stroke="#faf9f5" stroke-width="5"/><rect x="40" y="10" width="13.5" height="13.5" rx="3" fill="#6fa394" stroke="#141514" stroke-width="2.5"/><path d="M36 39L49 52" stroke="#faf9f5" stroke-width="5.2" stroke-linecap="round"/></svg>',
   sidebar: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>',
+  newFile: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>',
   open: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><polyline points="14 3 14 8 19 8"/></svg>',
   save: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>',
   modules: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'
@@ -65,7 +66,7 @@ export const BARE_WELCOME_MD = `# Qmarkdownx
 
 这是一张安静的纸。直接开始写 Markdown，语法会随光标实时渲染与隐身。
 
-- 按 \`Ctrl + O\` 打开本地 \`.md\`，按 \`Ctrl + S\` 原地保存
+- 点右上角 **新建**（或按 \`Alt + N\`）创建空白 \`.md\`，按 \`Ctrl + O\` 打开本地文件、\`Ctrl + S\` 原地保存
 - 按 \`Ctrl + /\` 在实时写作与纯源码之间切换
 - 点右上角 **模块**，随时按需装配大纲、纯净阅读、主题、公式、代码高亮、图床或第三方扩展
 `;
@@ -87,6 +88,7 @@ export class QmarkdownxKernel {
   private fileName = '未命名.md';
   private fileHandle?: FileSystemFileHandle;
   private dirty = false;
+  private suppressEditorChange = false;
   private cursor = { line: 1, col: 1 };
   private activeView = 'live'; // 'live' | 'source' | stageView.id
   private sidebarOpen = false;
@@ -235,6 +237,9 @@ export class QmarkdownxKernel {
 
         <div class="qmx-top-right">
           <div class="qmx-slot" id="slot-topRight"></div>
+          <button type="button" class="qmx-btn" id="qmx-btn-new" title="新建空白 .md (${isTauriDesktop() ? 'Ctrl+N / Alt+N' : 'Alt+N'})">
+            ${ICONS.newFile}<span class="qmx-btn-label">新建</span>
+          </button>
           <button type="button" class="qmx-btn" id="qmx-btn-open" title="打开本地 .md (Ctrl+O)">
             ${ICONS.open}<span class="qmx-btn-label">打开</span>
           </button>
@@ -272,6 +277,7 @@ export class QmarkdownxKernel {
     const editorHost = document.getElementById('qmx-editor-host')!;
     this.editor = createBareEditor(editorHost, this.markdown, {
       onChange: (md) => {
+        if (this.suppressEditorChange) return;
         this.markdown = md;
         this.dirty = true;
         this.updateTitle();
@@ -298,6 +304,7 @@ export class QmarkdownxKernel {
       }
     });
     document.getElementById('qmx-btn-sidebar')?.addEventListener('click', () => this.toggleSidebar());
+    document.getElementById('qmx-btn-new')?.addEventListener('click', () => void this.runNewFile());
     document.getElementById('qmx-btn-open')?.addEventListener('click', () => this.runOpenFile());
     document.getElementById('qmx-btn-save')?.addEventListener('click', () => this.runSave());
     document.getElementById('qmx-btn-modules')?.addEventListener('click', () => this.onOpenModuleCenterCallback?.());
@@ -310,12 +317,18 @@ export class QmarkdownxKernel {
     window.addEventListener('keydown', (e) => {
       if (this.rootEl.hidden) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key.toLowerCase() === 's') {
+      const key = e.key.toLowerCase();
+      if ((e.altKey && !mod && !e.shiftKey && key === 'n') || (mod && !e.altKey && !e.shiftKey && key === 'n')) {
+        e.preventDefault();
+        void this.runNewFile();
+        return;
+      }
+      if (mod && key === 's') {
         e.preventDefault();
         this.runSave();
         return;
       }
-      if (mod && e.key.toLowerCase() === 'o') {
+      if (mod && key === 'o') {
         e.preventDefault();
         this.runOpenFile();
         return;
@@ -344,6 +357,12 @@ export class QmarkdownxKernel {
     });
 
     // Register core built-in commands (usable whenever palette module is installed)
+    this.commands.set('core:new', {
+      id: 'core:new',
+      title: '新建空白 Markdown 文档',
+      shortcut: isTauriDesktop() ? 'Ctrl+N' : 'Alt+N',
+      run: () => this.runNewFile()
+    });
     this.commands.set('core:open', { id: 'core:open', title: '打开本地 Markdown 文件', shortcut: 'Ctrl+O', run: () => this.runOpenFile() });
     this.commands.set('core:save', { id: 'core:save', title: '保存当前文档', shortcut: 'Ctrl+S', run: () => this.runSave() });
     this.commands.set('core:live', { id: 'core:live', title: '切换到实时写作（Live）', run: () => this.setActiveView('live') });
@@ -876,6 +895,7 @@ export class QmarkdownxKernel {
       getSnippets: () => Array.from(this.snippets.values()),
       getReaderHooks: () => Array.from(this.readerHooks.values()),
       getExportHooks: () => Array.from(this.exportHooks.values()),
+      runNewFile: () => this.runNewFile(),
       runSave: () => this.runSave(),
       runOpenFile: () => this.runOpenFile(),
 
@@ -943,12 +963,18 @@ export class QmarkdownxKernel {
       const np = getNativePath(this.fileHandle);
       try {
         if (np) localStorage.setItem(LS_DESKTOP_LAST_FILE, np);
+        else if (opts && 'fileHandle' in opts) localStorage.removeItem(LS_DESKTOP_LAST_FILE);
       } catch {
         // ignore
       }
     }
     this.dirty = opts?.markDirty ?? false;
-    this.editor.setValue(md);
+    try {
+      this.suppressEditorChange = true;
+      this.editor.setValue(md);
+    } finally {
+      this.suppressEditorChange = false;
+    }
     this.updateTitle();
     this.saveDraft(md);
     this.emit('doc:load', { fileName: this.fileName, markdown: md });
@@ -1016,6 +1042,89 @@ export class QmarkdownxKernel {
     this.syncSidebarUI();
   }
 
+  private confirmUnsavedBeforeNew(): Promise<'save' | 'discard' | 'cancel'> {
+    return new Promise((resolve) => {
+      document.getElementById('qmx-unsaved-confirm')?.remove();
+      const backdrop = document.createElement('div');
+      backdrop.id = 'qmx-unsaved-confirm';
+      backdrop.className = 'qmx-confirm-backdrop';
+      backdrop.innerHTML = `
+        <div class="qmx-confirm-card" role="dialog" aria-modal="true" aria-labelledby="qmx-confirm-title">
+          <h3 class="qmx-confirm-title" id="qmx-confirm-title">当前文档有未保存的更改</h3>
+          <p class="qmx-confirm-desc">「${escapeHtml(this.fileName)}」尚未保存到本地文件。新建空白 <code>.md</code> 前，如何处理当前内容？</p>
+          <div class="qmx-confirm-actions">
+            <button type="button" class="qmx-btn" data-act="cancel">取消</button>
+            <button type="button" class="qmx-btn qmx-btn-outline" data-act="discard">不保存直接新建</button>
+            <button type="button" class="qmx-btn qmx-btn-primary" data-act="save">保存并新建</button>
+          </div>
+        </div>
+      `;
+      const finish = (choice: 'save' | 'discard' | 'cancel') => {
+        window.removeEventListener('keydown', onKey, true);
+        backdrop.remove();
+        resolve(choice);
+      };
+      const onKey = (ev: KeyboardEvent) => {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          ev.stopPropagation();
+          finish('cancel');
+        }
+      };
+      backdrop.addEventListener('click', (ev) => {
+        if (ev.target === backdrop) finish('cancel');
+      });
+      backdrop.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((btn) => {
+        btn.addEventListener('click', () => finish(btn.dataset.act as 'save' | 'discard' | 'cancel'));
+      });
+      this.rootEl.appendChild(backdrop);
+      window.addEventListener('keydown', onKey, true);
+      (backdrop.querySelector('[data-act="save"]') as HTMLButtonElement | null)?.focus();
+    });
+  }
+
+  private suggestSaveFileName(): string {
+    if (this.fileHandle || this.fileName !== '未命名.md') return this.fileName;
+    const fm = parseFrontMatter(this.markdown);
+    const rawTitle =
+      fm.data.title?.trim() ||
+      fm.body.match(/^\s*#\s+(.+?)\s*#*\s*$/m)?.[1]?.replace(/[`*_~[\]()]/g, '').trim();
+    if (!rawTitle) return this.fileName;
+    const safe = rawTitle.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (!safe) return this.fileName;
+    return safe.endsWith('.md') ? safe : `${safe}.md`;
+  }
+
+  async runNewFile(): Promise<void> {
+    if (!this.fileHandle && !this.dirty && this.markdown.trim() === '') {
+      if (this.activeView !== 'live' && this.activeView !== 'source') this.setActiveView('live');
+      this.editor.focus();
+      this.toast('当前已是空白文档');
+      return;
+    }
+
+    if (this.dirty && this.markdown.trim().length > 0) {
+      const choice = await this.confirmUnsavedBeforeNew();
+      if (choice === 'cancel') return;
+      if (choice === 'save') {
+        await this.runSave();
+        if (this.dirty) return; // User canceled save dialog or save failed
+      }
+    }
+
+    if (this.draftTimer) {
+      window.clearTimeout(this.draftTimer);
+      this.draftTimer = undefined;
+    }
+    this.setMarkdown('', { fileName: '未命名.md', fileHandle: undefined, markDirty: false });
+    if (this.activeView !== 'live' && this.activeView !== 'source') {
+      this.setActiveView('live');
+    } else {
+      this.editor.focus();
+    }
+    this.toast('已新建空白文档（Ctrl+S 可随时保存为 .md）');
+  }
+
   async runOpenFile(): Promise<void> {
     try {
       const res = await openLocalMarkdown();
@@ -1029,7 +1138,8 @@ export class QmarkdownxKernel {
 
   async runSave(): Promise<void> {
     try {
-      const res = await saveLocalMarkdown(this.markdown, this.fileName, this.fileHandle);
+      const suggestedName = this.suggestSaveFileName();
+      const res = await saveLocalMarkdown(this.markdown, suggestedName, this.fileHandle);
       if (!res) return;
       this.fileName = res.name;
       if (res.handle) this.fileHandle = res.handle;
@@ -1231,6 +1341,7 @@ export class QmarkdownxKernel {
       listActiveModules: () => Array.from(this.activeModules.keys()),
       getMarkdown: () => this.markdown,
       setMarkdown: (md: string) => this.setMarkdown(md),
+      newFile: () => this.runNewFile(),
       insertText: (txt: string) => this.editor.insertText(txt),
       getActiveView: () => this.activeView,
       setActiveView: (v: string) => this.setActiveView(v)

@@ -168,6 +168,7 @@ export interface QmxModuleContext {
   getSnippets: () => QmxSnippet[];
   getReaderHooks: () => ReaderHooks[];
   getExportHooks: () => ExportHook[];
+  runNewFile: () => Promise<void>;
   runSave: () => Promise<void>;
   runOpenFile: () => Promise<void>;
 

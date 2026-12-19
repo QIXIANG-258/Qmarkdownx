@@ -1242,6 +1242,54 @@ textarea {
   color: var(--qmx-ink-muted);
 }
 
+/* Unsaved-Changes Confirm Modal */
+.qmx-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 95;
+}
+.qmx-confirm-card {
+  width: min(420px, 100%);
+  padding: 20px 22px 18px;
+  border-radius: 10px;
+  background: var(--qmx-bg-elevated);
+  border: 1px solid var(--qmx-border-strong);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.24);
+}
+.qmx-confirm-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--qmx-ink);
+}
+.qmx-confirm-desc {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--qmx-ink-muted);
+}
+.qmx-confirm-desc code {
+  font-family: var(--qmx-font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--qmx-bg-surface);
+  color: var(--qmx-ink);
+}
+.qmx-confirm-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* Toast */
 .qmx-toast {
   position: fixed;
@@ -1266,8 +1314,10 @@ textarea {
 @media (max-width: 920px) {
   .qmx-preset-grid { grid-template-columns: 1fr; }
   .qmx-custom-pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #qmx-btn-new .qmx-btn-label,
   #qmx-btn-open .qmx-btn-label,
   #qmx-btn-save .qmx-btn-label { display: none; }
+  #qmx-btn-new,
   #qmx-btn-open,
   #qmx-btn-save { width: 30px; padding: 0; }
   .qmx-sidebar {
