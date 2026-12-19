@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v0.3.0)'
+        description: 'Release tag name (e.g. v0.3.1)'
         required: true
-        default: 'v0.3.0'
+        default: 'v0.3.1'
 
 permissions:
   contents: write
@@ -84,9 +84,15 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            ## Qmarkdownx Windows 桌面端正式版
+            ## Qmarkdownx v0.3.1 Windows 桌面端正式版
 
-            **本体是一张安静的纸，其余能力皆可插拔。** 本次发布提供 **纯微内核轻量化安装包（~3–4 MB）**，不包含大模型权重；如需本地 GPU 离线 FIM 补全，在应用内启用「FIM 语法补全」即可按需一键下载自训 `0.5B` / `1.5B` GGUF 模型。
+            **本体是一张安静的纸，其余能力皆可插拔。** 本次发布提供 **纯微内核轻量化安装包（~4–6 MB）**，不包含大模型权重；如需本地 GPU 离线 FIM 补全，在应用内启用「FIM 语法补全」即可按需一键下载自训 `0.5B` / `1.5B` GGUF 模型。
+
+            ### v0.3.1 本次更新
+            - **全新「微内核模块 Q」无白边透明图标**：全面替换 Web Favicon、编辑器顶栏与 Windows 桌面端 `.exe` / 安装包全套多尺寸透明图标，彻底消除白边。
+            - **核心级直接新建 `.md`**：顶栏新增「新建」按钮，支持 `Ctrl + N`（桌面端）与 `Alt + N`（全平台）及命令面板 `core:new`；未保存时弹出防丢确认弹窗（保存并新建 / 直接新建 / 取消），保存未命名文档时自动按 Front-Matter `title` 或首个 `# 一级标题` 建议文件名，工作区新建自动防同名覆盖。
+            - **`Alt + T` 左侧 Markdown 语法速查悬浮窗**：不抢写作焦点、自上而下涵盖 15 条常用与扩展语法，10 秒倒计时自动消失，点击任意处或再按 `Alt + T` / `Esc` 立即关闭。
+            - **体验与稳定性修复**：修复打开/新建文档时误亮未保存圆点、桌面端新建空白草稿后重启仍恢复旧文件的问题；同步扁平纸墨官网、懒加载自托管字体与暗色主题同步优化。
 
             ### 下载说明（二选一）
             - **`Qmarkdownx_*_x64-setup.exe`（NSIS 安装版 · 推荐）**：中英双语向导、免管理员权限安装、自动注册 `.md` / `.markdown` 双击直开关联与快捷方式。

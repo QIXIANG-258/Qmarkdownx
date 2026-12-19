@@ -195,7 +195,7 @@ export function renderPortal(
         <a class="qp-brand" href="/" data-qp-nav="/">
           <span class="qp-brand-mark">${BRAND_MARK_SVG}</span>
           <span>Qmarkdownx</span>
-          <span class="qp-ver">v0.3</span>
+          <span class="qp-ver">v0.3.1</span>
         </a>
         <nav class="qp-nav-links" aria-label="主导航">
           <a class="qp-nav-link${page === 'home' ? ' is-active' : ''}" href="/" data-qp-nav="/">产品概览</a>
@@ -226,7 +226,7 @@ export function renderPortal(
             <h3>产品</h3>
             <ul>
               <li><a href="/editor" data-qp-nav="/editor">Web 在线编辑器</a></li>
-              <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.3.0)</a></li>
+              <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.3.1)</a></li>
               <li><a href="/editor?safe=1" data-qp-nav="/editor?safe=1">纯裸核安全模式</a></li>
             </ul>
           </div>
@@ -695,7 +695,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
         <div class="qp-hero-center">
           <a class="qp-release-pill" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">
             <span class="qp-pill-dot" aria-hidden="true"></span>
-            <span>v0.3.0 现已发布 · Windows 桌面端与 1.5B 本地模型</span>
+            <span>v0.3.1 现已发布 · 全新图标、直接新建 .md 与 Alt+T 语法速查</span>
             ${ICONS.arrowRight}
           </a>
           <h1>本体是一张安静的纸，<br/>其余能力皆可插拔。</h1>
@@ -914,7 +914,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             <div class="qp-ed-foot">
               <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">
                 ${ICONS.download}
-                <span>下载桌面端 (v0.3.0)</span>
+                <span>下载桌面端 (v0.3.1)</span>
               </a>
               <a class="qp-text-link" href="/guide#g-fim" data-qp-nav="/guide#g-fim">
                 <span>本地 AI 指南</span>${ICONS.arrowRight}
