@@ -2,6 +2,10 @@
 
 > **极简微内核 × 一切皆可插拔模块** —— 一款你可以用得极致轻简，也可以自由武装到花里胡哨的开源 Markdown 写作机器。  
 > *A microkernel, truly modular, open-source Markdown writing machine.*
+>
+> - **线上官网与 Web 编辑器**：<https://qmarkdownx.qxtime.dev/>
+> - **Windows 桌面端发布（Tauri 2）**：[Release v0.3.0](https://github.com/QIXIANG-258/Qmarkdownx/releases/tag/v0.3.0)（含 NSIS 安装包、便携 ZIP 与 `SHA256SUMS.txt`）
+> - **自训本地 FIM 补全模型**：[Qmarkdownx-FIM-0.5B](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B) · [Qmarkdownx-FIM-1.5B](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B)
 
 ## 核心设计理念：本体是地基，万物皆模块
 
@@ -35,9 +39,10 @@ npm run preview  # 本地预览生产构建
 - 自训 FIM 补全模型（语料流水线 & Colab 笔记本）：[training/README.md](training/README.md) · [Hugging Face 模型仓库](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B)
 - 第三方示范模块：[examples/modules/](examples/modules/)
 
-## 桌面端演进路线（Route C）
+## 桌面端与本地 FIM 引擎（Tauri 2 · 已发布 `v0.3.0`）
 
-所有本地文件读写均已收口在 [src/kernel/fsCore.ts](src/kernel/fsCore.ts)。当前优先打磨纯 Web / PWA 体验；后续套壳 **Tauri 2** 即可产出 10 MB 以内的轻量原生桌面端，模块生态 100% 通用。
+所有本地文件读写均已收口在 [src/kernel/fsCore.ts](src/kernel/fsCore.ts)，Web 与桌面端模块生态 100% 通用。
+Windows 原生桌面端（Tauri 2）已随 [`v0.3.0`](https://github.com/QIXIANG-258/Qmarkdownx/releases/tag/v0.3.0) 正式发布（`.github/workflows/release.yml` 自动构建），内置 0ms 规则抢答 + 本地 GGUF FIM 引擎（支持 `0.5B` 与 `1.5B` 两档模型、块对齐 KV Cache 滑窗、请求取消与闲置 10 分钟自动释放显存）。官网 `/` 与 `/guide` 现采用扁平黑白纸墨 × 交互式 Bento 舞台设计，桌面端启动自动跳过官网直进编辑器。
 
 ## License
 
