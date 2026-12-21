@@ -146,7 +146,7 @@ const ECO_INDEX = [
   { title: '阅读与导航', items: '标题大纲 · 纯净阅读' },
   { title: '写作增强', items: 'FIM 补全 · 字数 · 打字机 · 命令面板' },
   { title: '扩展语法', items: 'LaTeX 公式 · 代码高亮 · 表格 · YAML' },
-  { title: '外观定制', items: '纯色与壁纸叠色 · 4 款字体 · 自定义 CSS' },
+  { title: '外观定制', items: '纯色与壁纸叠色 · 自定义字体工坊 · 自定义 CSS' },
   { title: '文件与导出', items: '本地文件夹 · 防裂图 · HTML / PDF' },
   { title: '开放扩展', items: '第三方 ESM 热挂载 · 快照 · 安全模式' }
 ];
@@ -234,7 +234,7 @@ export function renderPortal(
             <h3>使用与文档</h3>
             <ul>
               <li><a href="/guide#g-editions" data-qp-nav="/guide#g-editions">Web 与桌面端区别</a></li>
-              <li><a href="/guide#g-modules" data-qp-nav="/guide#g-modules">13 个官方模块清册</a></li>
+              <li><a href="/guide#g-modules" data-qp-nav="/guide#g-modules">14 个官方模块清册</a></li>
               <li><a href="/guide#g-fim" data-qp-nav="/guide#g-fim">本地 FIM 补全配置</a></li>
               <li><a href="/guide#g-sdk" data-qp-nav="/guide#g-sdk">第三方扩展开发</a></li>
             </ul>
@@ -700,7 +700,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
           </a>
           <h1>本体是一张安静的纸，<br/>其余能力皆可插拔。</h1>
           <p class="qp-hero-lead">
-            微内核实时 Markdown 写作机器。13 个功能模块按需懒加载，可零扩展保持极致轻简，也能一键装配成你的专属写作工坊。
+            微内核实时 Markdown 写作机器。14 个功能模块按需懒加载，可零扩展保持极致轻简，也能一键装配成你的专属写作工坊。
           </p>
           <div class="qp-hero-cta">
             <a class="qp-btn qp-btn-primary qp-btn-lg" href="/editor" data-qp-nav="/editor">
@@ -747,7 +747,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             <span>Windows 安装包体积</span>
           </div>
           <div class="qp-metric-cell">
-            <strong>13 个</strong>
+            <strong>14 个</strong>
             <span>官方懒加载模块</span>
           </div>
           <div class="qp-metric-cell">
@@ -852,7 +852,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             <div class="qp-eco-head">
               <div class="qp-bento-head">
                 <span class="qp-bento-tag">05 · COMPLETE MODULE INDEX</span>
-                <h3>13 个官方模块与开放生态，按需拼装</h3>
+                <h3>14 个官方模块与开放生态，按需拼装</h3>
                 <p>从纯净阅读、LaTeX 公式、防裂图导出到第三方 ES Module 热加载，全部收纳在同一套精简契约下。</p>
               </div>
               <a class="qp-text-link" href="/guide#g-modules" data-qp-nav="/guide#g-modules">
@@ -878,7 +878,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
         <div class="qp-sec-head qp-reveal">
           <div class="qp-kicker">WEB &amp; DESKTOP</div>
           <h2>两个形态，各司其职</h2>
-          <p>核心写作体验与 13 个模块完全一致，区别只在轻重边界。</p>
+          <p>核心写作体验与 14 个模块完全一致，区别只在轻重边界。</p>
         </div>
         <div class="qp-compare">
           <article class="qp-edition qp-reveal">
@@ -987,7 +987,7 @@ function buildGuideHtml(): string {
             <li><a href="#g-editions">1. Web 版与桌面端区别</a></li>
             <li><a href="#g-start">2. 快速开始与装配方案</a></li>
             <li><a href="#g-shortcuts">3. 视图切换与快捷键</a></li>
-            <li><a href="#g-modules">4. 13 个官方模块清册</a></li>
+            <li><a href="#g-modules">4. 14 个官方模块清册</a></li>
             <li><a href="#g-theme">5. 主题、背景图与字体</a></li>
             <li><a href="#g-fim">6. FIM 语法补全配置</a></li>
             <li><a href="#g-images">7. 图片防裂图与导出</a></li>
@@ -999,12 +999,12 @@ function buildGuideHtml(): string {
           <div class="qp-kicker">QMARKDOWNX DOCUMENTATION</div>
           <h1>使用指南</h1>
           <p class="qp-guide-intro">
-            这份指南收纳了 Qmarkdownx Web 在线版与 Windows 桌面端的完整差异、13 个官方模块说明、主题叠色定制、本地 FIM 补全配置与第三方扩展开发规范。
+            这份指南收纳了 Qmarkdownx Web 在线版与 Windows 桌面端的完整差异、14 个官方模块说明、主题叠色与字体工坊定制、本地 FIM 补全配置与第三方扩展开发规范。
           </p>
 
           <section class="qp-guide-sec" id="g-editions">
             <h2>1. Web 在线版与 Windows 桌面端详细区别</h2>
-            <p>两端共享同一套微内核与 13 个官方模块，仅在文件能力与 AI 推理边界上按平台特性分工：</p>
+            <p>两端共享同一套微内核与 14 个官方模块，仅在文件能力与 AI 推理边界上按平台特性分工：</p>
             <table class="qp-guide-table">
               <thead>
                 <tr><th>对比维度</th><th>Web 在线版</th><th>Windows 桌面端 (Tauri 2)</th></tr>
@@ -1031,7 +1031,7 @@ function buildGuideHtml(): string {
               <tbody>
                 <tr><td><strong>极简裸核</strong></td><td>0</td><td>最快启动、零额外依赖，只有纯素纸与实时 Markdown 渲染。</td></tr>
                 <tr><td><strong>轻量写作（推荐）</strong></td><td>4</td><td>开启标题大纲、纯净阅读、主题背景字体与字数统计，兼顾轻快与长文顺手。</td></tr>
-                <tr><td><strong>全功能工坊</strong></td><td>13</td><td>一键启用 LaTeX 公式、多语言代码高亮、表格、YAML、FIM 补全与图片导出。</td></tr>
+                <tr><td><strong>全功能工坊</strong></td><td>14</td><td>一键启用 LaTeX 公式、多语言代码高亮、表格、YAML、自定义字体工坊、FIM 补全与图片导出。</td></tr>
               </tbody>
             </table>
           </section>
@@ -1058,7 +1058,7 @@ function buildGuideHtml(): string {
           </section>
 
           <section class="qp-guide-sec" id="g-modules">
-            <h2>4. 模块中心与 13 个官方模块清册</h2>
+            <h2>4. 模块中心与 14 个官方模块清册</h2>
             <p>点击编辑器右上角「模块」可随时热插拔。模块卡片默认仅显示一行名称与开关，点 <code>?</code> 展开详情与启动耗时，点「设置」展开参数；在「开发与安全」页支持导出/导入单份 JSON 配置快照。</p>
             <table class="qp-guide-table">
               <thead>
@@ -1086,8 +1086,8 @@ function buildGuideHtml(): string {
               <li><strong>背景图层</strong>：内置手账点阵 / 方格稿纸 / 柔光晕染三款零外链纹理，亦支持上传本地图片（自动压缩为轻量 WebP 持久保存）或粘贴图片直链。</li>
               <li><strong>实时融合调节</strong>：可调纯色遮罩浓度（切换亮/暗纯色时背景同步变色调和）、背景模糊度、铺满/完整/平铺，以及「居中纸面衬底」保障文字对比度。</li>
             </ul>
-            <h3>四款自托管开源字体</h3>
-            <p>全部采用精简 WOFF2 自托管打包（Web 与桌面端离线可用，未选中字体零流量消耗），默认搭载 <strong>Maple Mono</strong>，同时内置 <strong>JetBrains Mono</strong>、<strong>Geist Mono</strong>、<strong>Iosevka</strong>、系统无衬线、书籍衬线与自定义本机字体。</p>
+            <h3>四款自托管开源字体与「自定义字体工坊」独立模块</h3>
+            <p>内置四款字体全部采用精简 WOFF2 自托管打包（Web 与桌面端离线可用，未选中字体零流量消耗），默认搭载 <strong>Maple Mono</strong>，同时提供 <strong>JetBrains Mono</strong>、<strong>Geist Mono</strong>、<strong>Iosevka</strong>。如需进阶定制，可在模块中心开启独立的<strong>「自定义字体工坊」</strong>套件：支持拖入离线 <code>.ttf / .otf / .woff2 / .woff</code> 字体文件（存入本机 IndexedDB 持久生效）、正文/标题/代码等宽三轨独立配字、一键扫描本机已装字体、挂载在线字体 CSS 样式表，以及标题字重、防合成伪加粗与等宽数字微调。</p>
           </section>
 
           <section class="qp-guide-sec" id="g-fim">

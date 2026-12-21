@@ -175,12 +175,12 @@ const imagesExportModule: QmxModule = {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${escapeHtml(exportCtx.title)}</title>
 <style>
-  body { margin:0; padding:48px 24px 72px; background:${v('--qmx-bg', '#faf8f4')}; color:${v('--qmx-ink', '#1f2421')}; font:16px/1.8 system-ui,sans-serif; }
+  body { margin:0; padding:48px 24px 72px; background:${v('--qmx-bg', '#faf8f4')}; color:${v('--qmx-ink', '#1f2421')}; font-family:${v('--qmx-font-body', 'system-ui,sans-serif')}; font-size:${v('--qmx-font-size', '16px')}; line-height:${v('--qmx-line-height', '1.8')}; }
   article { max-width:${v('--qmx-max-width', '760px')}; margin:0 auto; }
-  h1,h2,h3 { line-height:1.35; margin-top:1.5em; }
+  h1,h2,h3,h4,h5,h6 { font-family:${v('--qmx-font-heading', 'inherit')}; line-height:1.35; margin-top:1.5em; }
   h1 { border-bottom:1px solid ${v('--qmx-border', '#ddd')}; padding-bottom:.3em; }
   a { color:${v('--qmx-accent', '#1d5642')}; }
-  code { font-family:monospace; background:${v('--qmx-bg-code', '#f1ede4')}; padding:.15em .4em; border-radius:4px; }
+  code { font-family:${v('--qmx-font-mono', 'monospace')}; background:${v('--qmx-bg-code', '#f1ede4')}; padding:.15em .4em; border-radius:4px; }
   pre { background:${v('--qmx-bg-code', '#f1ede4')}; padding:14px 16px; border-radius:8px; overflow-x:auto; }
   pre code { background:transparent; padding:0; }
   blockquote { margin:1.2em 0; padding:.7em 1.1em; border-left:3px solid ${v('--qmx-quote-bar', '#1d5642')}; background:${v('--qmx-quote-bg', 'rgba(29,86,66,.05)')}; }

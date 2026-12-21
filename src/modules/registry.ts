@@ -1,7 +1,7 @@
 import type { BuiltinModuleEntry, PresetProfile } from '../kernel/types';
 
 /**
- * 13 个官方可插拔模块注册表：
+ * 14 个官方可插拔模块注册表：
  * 每个模块使用动态 import() 懒加载 —— 未启用时不会下载、不解析、不占任何内存或 UI。
  */
 export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
@@ -40,6 +40,19 @@ export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
       weightHint: '零依赖 ~7 KB'
     },
     load: () => import('./themes')
+  },
+  {
+    manifest: {
+      id: 'custom-fonts',
+      name: '自定义字体工坊',
+      version: '1.0.0',
+      author: 'Qmarkdownx Core',
+      description:
+        '独立字体定制套件：离线导入本地 .ttf/.otf/.woff2 字体文件（IndexedDB 持久化）、标题/正文/代码三轨独立配字、本机字体扫描、在线字体 CSS 接入与实时命中检测。',
+      category: 'appearance',
+      weightHint: '零依赖 ~11 KB'
+    },
+    load: () => import('./customFonts')
   },
   {
     manifest: {
@@ -199,10 +212,10 @@ export const PRESET_PROFILES: PresetProfile[] = [
   {
     id: 'studio',
     name: '全功能工坊',
-    tagline: '全部 13 个官方轻模块拉满 · 一步到位',
+    tagline: '全部 14 个官方轻模块拉满 · 一步到位',
     badge: '完整体验',
     pros: [
-      '公式、代码高亮、GFM 表格、YAML 头部卡片、FIM 幽灵字语法补全、打字机/专注、命令面板、文件夹与图片导出全开',
+      '公式、代码高亮、GFM 表格、YAML 头部卡片、自定义字体工坊、FIM 幽灵字语法补全、打字机/专注、命令面板、文件夹与图片导出全开',
       '无需手动配置即可体验 Qmarkdownx 的完整扩展能力，Web 端零大模型下载负担',
       '不需要的模块依然可以随时在模块中心一键关闭卸载'
     ],
