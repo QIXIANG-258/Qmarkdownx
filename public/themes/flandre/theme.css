@@ -1,0 +1,161 @@
+/* ==========================================================================
+ * Qmarkdownx Theme Pack v2 — 芙兰朵露（Flandre Scarlet）示范主题包
+ *
+ * 零侵入原则：
+ *   - 仅通过 html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) 作用
+ *   - 不修改核心组件逻辑与线性 SVG 工具栏图标
+ *   - 将七彩水晶翼克制地收束于 2px 顶部棱镜细边与 Markdown 语义高亮中
+ * ========================================================================== */
+
+@keyframes qmx-flandre-prism-sweep {
+  0% {
+    background-position: 0% 50%;
+    opacity: 0.92;
+    filter: brightness(1);
+  }
+  45% {
+    background-position: 100% 50%;
+    opacity: 1;
+    filter: brightness(1.26);
+  }
+  100% {
+    background-position: 200% 50%;
+    opacity: 0.85;
+    filter: brightness(1);
+  }
+}
+
+/* 1. 顶部 2px 七彩棱镜细边（仅编辑器内生效，不溢出门户页） */
+html[data-qmx-theme-pack="flandre"][data-qmx-pack-effects="1"]:not(.qmx-is-portal)::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  z-index: 9999;
+  background: linear-gradient(
+    90deg,
+    #E84A5F 0%,
+    #F28C38 14%,
+    #E8B858 28%,
+    #52B788 42%,
+    #38BDF8 56%,
+    #6366F1 70%,
+    #A855F7 84%,
+    #E84A5F 100%
+  );
+  background-size: 200% 100%;
+  background-position: 0% 50%;
+  opacity: 0.86;
+  transition: opacity 0.25s ease;
+}
+
+html[data-qmx-theme-pack="flandre"][data-qmx-theme-variant="light"][data-qmx-pack-effects="1"]:not(.qmx-is-portal)::before {
+  opacity: 0.78;
+}
+
+/* 保存文档或切换专注模式时触发一次轻扫流光 */
+html[data-qmx-theme-pack="flandre"][data-qmx-pack-effects="1"][data-qmx-prism-sweep="1"]:not(.qmx-is-portal)::before {
+  animation: qmx-flandre-prism-sweep 1.05s cubic-bezier(0.22, 1, 0.36, 1) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal)::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* 2. 写字纸面衬底的红魔馆微光层级 */
+html[data-qmx-theme-pack="flandre"][data-qmx-dark="1"][data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-editor-host .cm-content,
+html[data-qmx-theme-pack="flandre"][data-qmx-dark="1"][data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-reader-prose {
+  box-shadow: 0 18px 48px rgba(8, 3, 5, 0.52), 0 0 0 1px rgba(214, 56, 75, 0.08);
+}
+
+html[data-qmx-theme-pack="flandre"][data-qmx-dark="0"][data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-editor-host .cm-content,
+html[data-qmx-theme-pack="flandre"][data-qmx-dark="0"][data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-reader-prose {
+  box-shadow: 0 14px 36px rgba(38, 26, 29, 0.09), 0 0 0 1px rgba(184, 41, 61, 0.06);
+}
+
+/* 3. 输入光标与文本选区 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-editor-host .cm-content {
+  caret-color: var(--qmx-accent);
+}
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-editor-host ::selection,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose ::selection {
+  background: var(--qmx-selection) !important;
+}
+
+/* 4. 七彩水晶翼的克制 Markdown 语义高亮（同时覆盖写作实时渲染与纯净阅读视图） */
+
+/* 标题（Heading）：绯红（覆盖 CM6 行内高亮 span，同时保留 # 语法符与行内代码本色） */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h1,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h1 span:not(.cm-qmx-syntax):not(.cm-qmx-inline-code),
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h2,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h2 span:not(.cm-qmx-syntax):not(.cm-qmx-inline-code),
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h3,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h3 span:not(.cm-qmx-syntax):not(.cm-qmx-inline-code),
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose h1,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose h2,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose h3 {
+  color: var(--flandre-heading);
+}
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-h1,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose h1 {
+  border-bottom-color: color-mix(in srgb, var(--flandre-heading) 28%, var(--qmx-border));
+}
+
+/* 行内代码（Code）：复古暖金 / 琥珀 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-inline-code,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-inline-code span,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose :not(pre) > code {
+  color: var(--flandre-code-text);
+  border: 1px solid var(--flandre-code-border);
+}
+
+/* 链接（Link）：冰青 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-link,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-link span,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose a {
+  color: var(--flandre-link);
+  text-decoration-color: var(--flandre-link-underline);
+}
+
+/* 引用（Blockquote）：紫晶 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-quote,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose blockquote {
+  border-left-color: var(--flandre-quote);
+  background: var(--flandre-quote-bg);
+}
+
+/* 已完成任务（Checked）：翡翠 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-checkbox:checked,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose input[type="checkbox"]:checked {
+  background: var(--flandre-checked);
+  border-color: var(--flandre-checked);
+}
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-checkbox:checked::after,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-prose input[type="checkbox"]:checked::after {
+  border-color: var(--flandre-checked-ink);
+}
+
+/* FIM 幽灵补全字 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .cm-qmx-ghost {
+  color: var(--flandre-ghost);
+}
+
+/* 5. 精致细滚动条（绯红微光） */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-editor-host .cm-scroller::-webkit-scrollbar-thumb,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-host::-webkit-scrollbar-thumb,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-side-pane::-webkit-scrollbar-thumb,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-drawer-body::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--qmx-accent) 26%, transparent);
+}
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-editor-host .cm-scroller::-webkit-scrollbar-thumb:hover,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-reader-host::-webkit-scrollbar-thumb:hover,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-side-pane::-webkit-scrollbar-thumb:hover,
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-drawer-body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--qmx-accent) 48%, transparent);
+}

@@ -1,8 +1,27 @@
 import { downloadBlob } from '../kernel/fsCore';
 import { escapeHtml } from '../kernel/mdLite';
 import type { QmxModule } from '../kernel/types';
+import {
+  clearBuiltinPackCache,
+  deleteStoredPack,
+  fetchBuiltinPackCatalog,
+  importPackFromFolderFiles,
+  importPackFromZipFile,
+  listStoredPacks,
+  loadThemePackById,
+  parseThemePackManifest,
+  removeAssetOverride,
+  resolvePackRuntime,
+  saveStoredPack,
+  setAssetOverride,
+  type BuiltinPackCatalogEntry,
+  type PackAssetSlot,
+  type ResolvedPackRuntime,
+  type StoredThemePackRecord,
+  type ThemeVariantKey
+} from './themePackEngine';
 
-interface ThemePack {
+interface ThemePackV1 {
   id: string;
   name: string;
   description: string;
@@ -22,6 +41,15 @@ interface BgConfig {
   paperCard: boolean;
 }
 
+interface ActivePackPrefs {
+  activePackId: string | null;
+  variant: ThemeVariantKey;
+  showSticker: boolean;
+  useCursor: boolean;
+  enableEffects: boolean;
+  bgOverride: boolean;
+}
+
 interface SavedState {
   themeId: string;
   fontPreset: string;
@@ -31,11 +59,12 @@ interface SavedState {
   lineHeight: number;
   maxWidth: number;
   customCss: string;
-  customThemes: ThemePack[];
+  customThemes: ThemePackV1[];
   bg: BgConfig;
+  pack: ActivePackPrefs;
 }
 
-const BUILTIN_THEMES: ThemePack[] = [
+const BUILTIN_THEMES: ThemePackV1[] = [
   {
     id: 'paper',
     name: '素纸 Paper',
@@ -198,7 +227,8 @@ const TOKEN_CSS_MAP: Record<string, string> = {
   ink: '--qmx-ink', inkMuted: '--qmx-ink-muted', inkFaint: '--qmx-ink-faint',
   accent: '--qmx-accent', accentSoft: '--qmx-accent-soft', border: '--qmx-border',
   borderStrong: '--qmx-border-strong', selection: '--qmx-selection',
-  quoteBar: '--qmx-quote-bar', quoteBg: '--qmx-quote-bg', syntaxMuted: '--qmx-syntax-muted'
+  quoteBar: '--qmx-quote-bar', quoteBg: '--qmx-quote-bg', syntaxMuted: '--qmx-syntax-muted',
+  synStr: '--qmx-syn-str', synNum: '--qmx-syn-num', synProp: '--qmx-syn-prop', synFn: '--qmx-syn-fn'
 };
 
 const ICON_PALETTE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9.5" cy="9.5" r="1"/><circle cx="14.5" cy="9.5" r="1"/><circle cx="8.5" cy="14" r="1"/><path d="M15 14.5a1.5 1.5 0 0 0 0 3h1a4 4 0 0 0 3.5-5.5"/></svg>';
@@ -213,6 +243,279 @@ const DEFAULT_BG: BgConfig = {
   fit: 'cover',
   paperCard: true
 };
+
+const DEFAULT_PACK_PREFS: ActivePackPrefs = {
+  activePackId: null,
+  variant: 'dark',
+  showSticker: true,
+  useCursor: true,
+  enableEffects: true,
+  bgOverride: false
+};
+
+/** Lazy-loaded Theme Pack v2 Framework CSS (zero bytes in Bare Kernel, cleanly removed on unmount) */
+const THEME_PACK_FRAMEWORK_CSS = `
+/* Background position & custom translucent paper card surface for Theme Pack v2 */
+html[data-qmx-has-bg="1"]:not(.qmx-is-portal) .qmx-bg-layer::before {
+  background-position: var(--qmx-bg-position, center center);
+}
+html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-custom="1"]:not(.qmx-is-portal) .qmx-editor-host .cm-content,
+html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-custom="1"]:not(.qmx-is-portal) .qmx-reader-prose {
+  background: var(--qmx-paper-bg);
+}
+
+/* Optional Custom Cursor (strictly keeps I-beam text caret inside editor & inputs!) */
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal),
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) .qmx-app {
+  cursor: var(--qmx-pack-cursor, auto);
+}
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) .cm-content,
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) input[type="text"],
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) input[type="url"],
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) input[type="search"],
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) textarea {
+  cursor: text;
+}
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) a,
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) button,
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) [role="button"],
+html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) label {
+  cursor: var(--qmx-pack-cursor-pointer, pointer);
+}
+
+/* Zero-Intrusion Corner Sticker Slots (strictly sidebar bottom-left or empty-doc corner; never overlaps text) */
+.qmx-pack-sticker-sidebar {
+  flex: 0 0 auto;
+  padding: 6px 12px 10px;
+  display: flex;
+  justify-content: flex-start;
+  align-items: flex-end;
+  pointer-events: none;
+  user-select: none;
+  border-top: 1px dashed var(--qmx-border);
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--qmx-bg) 32%, transparent));
+}
+.qmx-pack-sticker-sidebar img {
+  display: block;
+  max-width: 112px;
+  max-height: 112px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  opacity: 0.9;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.22));
+}
+.qmx-pack-sticker-empty {
+  position: absolute;
+  right: 28px;
+  bottom: 24px;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.26s var(--qmx-ease), transform 0.26s var(--qmx-ease);
+  z-index: 1;
+}
+.qmx-pack-sticker-empty.is-visible {
+  opacity: 0.82;
+  transform: translateY(0);
+}
+.qmx-pack-sticker-empty img {
+  display: block;
+  max-width: 148px;
+  max-height: 148px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.20));
+}
+@media (max-width: 720px) {
+  .qmx-pack-sticker-empty { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qmx-pack-sticker-empty { transition: none; }
+}
+
+/* Theme Pack v2 Drawer UI */
+.qmx-pack-section {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--qmx-bg);
+  border: 1px solid var(--qmx-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qmx-pack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qmx-pack-card {
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 9px;
+  border: 1.5px solid var(--qmx-border);
+  background: var(--qmx-bg-elevated);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.14s;
+}
+.qmx-pack-card:hover {
+  border-color: var(--qmx-border-strong);
+}
+.qmx-pack-card.is-active {
+  border-color: var(--qmx-accent);
+  box-shadow: 0 0 0 2px var(--qmx-accent-soft);
+}
+.qmx-pack-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qmx-pack-prism-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.qmx-pack-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+  flex-shrink: 0;
+}
+.qmx-pack-tags {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.qmx-pack-tag {
+  font-family: var(--qmx-font-mono);
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--qmx-bg-surface);
+  color: var(--qmx-ink-muted);
+  border: 1px solid var(--qmx-border);
+}
+.qmx-pack-tag.is-accent {
+  background: var(--qmx-accent-soft);
+  color: var(--qmx-accent);
+  border-color: transparent;
+  font-weight: 600;
+}
+.qmx-pack-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--qmx-ink);
+}
+.qmx-pack-desc {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--qmx-ink-muted);
+}
+.qmx-pack-controls {
+  padding: 10px 11px;
+  border-radius: 8px;
+  background: var(--qmx-bg-surface);
+  border: 1px solid var(--qmx-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qmx-pack-variant-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.qmx-pack-variant-btn {
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1.5px solid var(--qmx-border);
+  background: var(--qmx-bg-elevated);
+  color: var(--qmx-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.qmx-pack-variant-btn small {
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--qmx-ink-faint);
+}
+.qmx-pack-variant-btn.is-active {
+  border-color: var(--qmx-accent);
+  background: var(--qmx-accent-soft);
+  color: var(--qmx-ink);
+}
+.qmx-pack-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qmx-pack-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--qmx-ink-muted);
+  cursor: pointer;
+}
+.qmx-pack-assets {
+  border-top: 1px dashed var(--qmx-border);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.qmx-pack-asset-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--qmx-bg-elevated);
+  border: 1px solid var(--qmx-border);
+}
+.qmx-pack-asset-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.qmx-pack-asset-info strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--qmx-ink);
+}
+.qmx-pack-asset-info small {
+  font-size: 11px;
+  color: var(--qmx-ink-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qmx-pack-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+`;
 
 /** Compress uploaded local image cleanly to WebP (max 1920px) so it fits safely in localStorage. */
 async function compressImageToDataUrl(file: File): Promise<string> {
@@ -235,7 +538,6 @@ async function compressImageToDataUrl(file: File): Promise<string> {
     if (!ctx2d) throw new Error('浏览器不支持 Canvas 压缩');
     ctx2d.drawImage(img, 0, 0, w, h);
 
-    // Prefer WebP for crisp small payload (~120-350 KB), fallback JPEG
     let dataUrl = canvas.toDataURL('image/webp', 0.82);
     if (!dataUrl.startsWith('data:image/webp')) {
       dataUrl = canvas.toDataURL('image/jpeg', 0.84);
@@ -257,11 +559,12 @@ const themesModule: QmxModule = {
   manifest: {
     id: 'themes',
     name: '主题、背景与字体',
-    version: '1.2.0',
+    version: '2.0.0',
     author: 'Qmarkdownx Core',
-    description: '4 套纯色主题与自定义背景图自由叠色组合，内置 Maple / JetBrains / Geist / Iosevka 开源字体、排版滑块与自定义 CSS。',
+    description:
+      '支持 Theme Pack v2 扩展角色主题包（目录 / .zip 离线导入、明暗双态、可选壁纸/贴纸/指针平滑降级），保留 4 套纯色主题、背景叠色与开源字体。',
     category: 'appearance',
-    weightHint: '零依赖 ~7 KB'
+    weightHint: '零依赖 · 主题包按需懒加载'
   },
   setup(ctx) {
     const saved = ctx.storage.get<Partial<SavedState>>('state', {});
@@ -275,39 +578,147 @@ const themesModule: QmxModule = {
       maxWidth: saved.maxWidth ?? 760,
       customCss: saved.customCss || '',
       customThemes: saved.customThemes || [],
-      bg: { ...DEFAULT_BG, ...(saved.bg || {}) }
+      bg: { ...DEFAULT_BG, ...(saved.bg || {}) },
+      pack: { ...DEFAULT_PACK_PREFS, ...(saved.pack || {}) }
     };
-    // Migrate legacy 'mono' body preset smoothly to 'maple'
     if (st.fontPreset === 'mono') st.fontPreset = 'jetbrains';
+
+    ctx.injectStyle(THEME_PACK_FRAMEWORK_CSS);
 
     const styleEl = document.createElement('style');
     styleEl.setAttribute('data-qmx-theme-css', '1');
     document.head.appendChild(styleEl);
 
+    let disposed = false;
+    let applySeq = 0;
+    let activeRuntime: ResolvedPackRuntime | null = null;
+    let activeObjectUrls: string[] = [];
+    const activePackCustomVars = new Set<string>();
+    let builtinCatalog: BuiltinPackCatalogEntry[] = [];
+    let storedPacks: StoredThemePackRecord[] = [];
+    let catalogLoaded = false;
+    let sweepTimer: number | undefined;
+    let sidebarStickerEl: HTMLElement | null = null;
+    let emptyStickerEl: HTMLElement | null = null;
+
     const allThemes = () => [...BUILTIN_THEMES, ...(st.customThemes || [])];
-    const currentTheme = () => allThemes().find((t) => t.id === st.themeId) || BUILTIN_THEMES[0];
+    const currentSolidTheme = () => allThemes().find((t) => t.id === st.themeId) || BUILTIN_THEMES[0];
 
     const persist = () => {
       try {
         ctx.storage.set('state', st);
       } catch {
-        ctx.toast('图片体积超出本地存储限额，建议改用图片 URL 或更小尺寸图片');
+        ctx.toast('图片体积超出本地存储限额，建议改用图片 URL 或主题包导入（IndexedDB）');
       }
     };
 
-    const apply = () => {
-      const th = currentTheme();
+    const revokeActiveObjectUrls = () => {
+      for (const u of activeObjectUrls) {
+        try {
+          URL.revokeObjectURL(u);
+        } catch {
+          // ignore
+        }
+      }
+      activeObjectUrls = [];
+    };
+
+    const clearPackCustomVars = () => {
       const root = document.documentElement;
-      root.setAttribute('data-qmx-dark', th.isDark ? '1' : '0');
-      for (const [k, cssVar] of Object.entries(TOKEN_CSS_MAP)) {
-        if (th.tokens[k]) root.style.setProperty(cssVar, th.tokens[k]);
+      for (const name of activePackCustomVars) {
+        root.style.removeProperty(name);
+      }
+      activePackCustomVars.clear();
+    };
+
+    const clearStickers = () => {
+      sidebarStickerEl?.remove();
+      sidebarStickerEl = null;
+      emptyStickerEl?.remove();
+      emptyStickerEl = null;
+    };
+
+    const syncEmptyStickerVisibility = () => {
+      if (!emptyStickerEl) return;
+      const isEmpty = ctx.getMarkdown().trim().length === 0;
+      emptyStickerEl.classList.toggle('is-visible', isEmpty);
+    };
+
+    const mountStickers = (runtime: ResolvedPackRuntime | null) => {
+      clearStickers();
+      if (!runtime || !runtime.stickerUrl || !st.pack.showSticker) return;
+
+      const placement = runtime.stickerPlacement;
+      const url = runtime.stickerUrl;
+      const alt = runtime.stickerAlt;
+
+      if (placement === 'sidebar' || placement === 'both') {
+        const sidebar = document.getElementById('qmx-sidebar');
+        if (sidebar) {
+          const wrap = document.createElement('div');
+          wrap.className = 'qmx-pack-sticker-sidebar';
+          wrap.setAttribute('data-qmx-pack-sticker', 'sidebar');
+          wrap.setAttribute('aria-hidden', 'true');
+          const img = document.createElement('img');
+          img.alt = alt;
+          img.decoding = 'async';
+          img.onerror = () => {
+            wrap.remove();
+            if (sidebarStickerEl === wrap) sidebarStickerEl = null;
+          };
+          img.src = url;
+          wrap.appendChild(img);
+          sidebar.appendChild(wrap);
+          sidebarStickerEl = wrap;
+        }
       }
 
+      if (placement === 'empty' || placement === 'both') {
+        const editorHost = document.getElementById('qmx-editor-host');
+        if (editorHost) {
+          const wrap = document.createElement('div');
+          wrap.className = 'qmx-pack-sticker-empty';
+          wrap.setAttribute('data-qmx-pack-sticker', 'empty');
+          wrap.setAttribute('aria-hidden', 'true');
+          const img = document.createElement('img');
+          img.alt = alt;
+          img.decoding = 'async';
+          img.onerror = () => {
+            wrap.remove();
+            if (emptyStickerEl === wrap) emptyStickerEl = null;
+          };
+          img.src = url;
+          wrap.appendChild(img);
+          editorHost.appendChild(wrap);
+          emptyStickerEl = wrap;
+          syncEmptyStickerVisibility();
+        }
+      }
+    };
+
+    const triggerPrismSweep = () => {
+      if (disposed || !st.pack.activePackId || !st.pack.enableEffects) return;
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+      const root = document.documentElement;
+      if (root.classList.contains('qmx-is-portal')) return;
+      if (sweepTimer) window.clearTimeout(sweepTimer);
+      root.removeAttribute('data-qmx-prism-sweep');
+      void root.offsetWidth; // restart CSS animation cleanly
+      root.setAttribute('data-qmx-prism-sweep', '1');
+      sweepTimer = window.setTimeout(() => {
+        root.removeAttribute('data-qmx-prism-sweep');
+      }, 1150);
+    };
+
+    const applyTypography = (themeFontBody?: string, themeFontHeading?: string) => {
+      const root = document.documentElement;
       const bodyFont =
         st.fontPreset === 'custom' && st.customFont.trim()
           ? `${st.customFont.trim()}, ${CJK_FALLBACK}`
-          : st.fontPreset === 'sans' && th.fontBody
-            ? th.fontBody
+          : st.fontPreset === 'sans' && themeFontBody
+            ? themeFontBody
             : BODY_FONTS[st.fontPreset]?.stack || BODY_FONTS.maple.stack;
 
       const monoFont = MONO_FONTS[st.monoPreset]?.stack || MONO_FONTS.maple.stack;
@@ -315,14 +726,24 @@ const themesModule: QmxModule = {
       root.style.setProperty('--qmx-font-body', bodyFont);
       root.style.setProperty(
         '--qmx-font-heading',
-        st.fontPreset === 'serif' || (st.fontPreset === 'sans' && th.fontBody) ? bodyFont : `${CJK_FALLBACK}`
+        themeFontHeading
+          ? themeFontHeading
+          : st.fontPreset === 'serif' || (st.fontPreset === 'sans' && themeFontBody)
+            ? bodyFont
+            : `${CJK_FALLBACK}`
       );
       root.style.setProperty('--qmx-font-mono', monoFont);
       root.style.setProperty('--qmx-font-size', `${st.fontSize}px`);
       root.style.setProperty('--qmx-line-height', String(st.lineHeight));
       root.style.setProperty('--qmx-max-width', `${st.maxWidth}px`);
+    };
 
-      // Background Image × Solid Theme composition
+    const applySolidBackground = () => {
+      const root = document.documentElement;
+      root.removeAttribute('data-qmx-paper-custom');
+      root.style.removeProperty('--qmx-paper-bg');
+      root.style.removeProperty('--qmx-bg-position');
+
       const hasCustom = st.bg.mode === 'custom' && Boolean(st.bg.src.trim());
       const preset = st.bg.mode === 'preset' ? BG_PRESETS.find((p) => p.id === st.bg.presetId && p.id !== 'none') : undefined;
       const activeBg = hasCustom || Boolean(preset);
@@ -344,13 +765,220 @@ const themesModule: QmxModule = {
         root.style.setProperty('--qmx-bg-wash', '1');
         root.style.setProperty('--qmx-bg-blur', '0px');
       }
+    };
+
+    const applyTokens = (tokens: Record<string, string>) => {
+      const root = document.documentElement;
+      clearPackCustomVars();
+      // Reset core syntax override tokens to let defaults take over unless specified
+      for (const cssVar of Object.values(TOKEN_CSS_MAP)) {
+        root.style.removeProperty(cssVar);
+      }
+      for (const [k, val] of Object.entries(tokens)) {
+        if (!val) continue;
+        const mapped = TOKEN_CSS_MAP[k];
+        if (mapped) {
+          root.style.setProperty(mapped, val);
+        } else if (k.startsWith('--')) {
+          root.style.setProperty(k, val);
+          activePackCustomVars.add(k);
+        }
+      }
+    };
+
+    const applySolidTheme = () => {
+      const th = currentSolidTheme();
+      const root = document.documentElement;
+      revokeActiveObjectUrls();
+      activeRuntime = null;
+      clearStickers();
+
+      root.removeAttribute('data-qmx-theme-pack');
+      root.removeAttribute('data-qmx-theme-variant');
+      root.removeAttribute('data-qmx-pack-effects');
+      root.removeAttribute('data-qmx-pack-cursor');
+      root.removeAttribute('data-qmx-prism-sweep');
+      root.style.removeProperty('--qmx-pack-cursor');
+      root.style.removeProperty('--qmx-pack-cursor-pointer');
+
+      root.setAttribute('data-qmx-dark', th.isDark ? '1' : '0');
+      applyTokens(th.tokens);
+      applyTypography(th.fontBody);
+      applySolidBackground();
 
       styleEl.textContent = [th.extraCss || '', st.customCss || ''].filter(Boolean).join('\n\n');
       persist();
       ctx.emit('theme:change', { isDark: th.isDark, themeId: th.id });
     };
 
-    apply();
+    const applyPackRuntime = (runtime: ResolvedPackRuntime, seedBgDefaults: boolean) => {
+      const root = document.documentElement;
+      const { pack, variant, variantKey } = runtime;
+
+      revokeActiveObjectUrls();
+      activeObjectUrls = [...runtime.objectUrls];
+      activeRuntime = runtime;
+
+      st.pack.variant = variantKey;
+
+      root.setAttribute('data-qmx-theme-pack', pack.manifest.id);
+      root.setAttribute('data-qmx-theme-variant', variantKey);
+      root.setAttribute('data-qmx-dark', variant.isDark ? '1' : '0');
+      root.setAttribute('data-qmx-pack-effects', st.pack.enableEffects ? '1' : '0');
+
+      applyTokens(variant.tokens);
+      applyTypography(variant.fontBody, variant.fontHeading);
+
+      // Background composition: pack wallpaper / fallback aura vs explicit user background override
+      if (st.pack.bgOverride) {
+        applySolidBackground();
+      } else {
+        const bgSpec = variant.bg;
+        if (seedBgDefaults) {
+          st.bg.wash = bgSpec?.wash ?? (variant.isDark ? 0.84 : 0.88);
+          st.bg.blur = bgSpec?.blur ?? 0;
+          st.bg.fit = bgSpec?.fit ?? 'cover';
+          st.bg.paperCard = bgSpec?.paperCard ?? true;
+        }
+        const hasWallpaper = Boolean(runtime.wallpaperUrl);
+        const hasFallback = Boolean(bgSpec?.fallbackImage);
+        if (hasWallpaper || hasFallback) {
+          const bgImg = hasWallpaper ? `url("${escapeCssUrl(runtime.wallpaperUrl!)}")` : bgSpec!.fallbackImage!;
+          const fit = st.bg.fit || bgSpec?.fit || 'cover';
+          root.setAttribute('data-qmx-has-bg', '1');
+          root.setAttribute('data-qmx-paper-card', st.bg.paperCard ? '1' : '0');
+          root.style.setProperty('--qmx-bg-image', bgImg);
+          root.style.setProperty('--qmx-bg-wash', String(st.bg.wash));
+          root.style.setProperty('--qmx-bg-blur', `${hasWallpaper ? st.bg.blur : 0}px`);
+          root.style.setProperty('--qmx-bg-size', fit === 'tile' ? 'auto' : fit);
+          root.style.setProperty('--qmx-bg-repeat', fit === 'tile' ? 'repeat' : 'no-repeat');
+          root.style.setProperty('--qmx-bg-position', bgSpec?.position || (hasWallpaper ? 'right center' : 'center center'));
+          if (bgSpec?.paperBg) {
+            root.setAttribute('data-qmx-paper-custom', '1');
+            root.style.setProperty('--qmx-paper-bg', bgSpec.paperBg);
+          } else {
+            root.removeAttribute('data-qmx-paper-custom');
+            root.style.removeProperty('--qmx-paper-bg');
+          }
+        } else {
+          root.removeAttribute('data-qmx-has-bg');
+          root.removeAttribute('data-qmx-paper-card');
+          root.removeAttribute('data-qmx-paper-custom');
+          root.style.removeProperty('--qmx-paper-bg');
+          root.style.removeProperty('--qmx-bg-position');
+          root.style.setProperty('--qmx-bg-image', 'none');
+          root.style.setProperty('--qmx-bg-wash', '1');
+          root.style.setProperty('--qmx-bg-blur', '0px');
+        }
+      }
+
+      // Optional Custom Cursor (strictly degrades cleanly if absent)
+      if (runtime.cursorUrl && st.pack.useCursor) {
+        const [hx, hy] = runtime.cursorHotspot;
+        const safeUrl = escapeCssUrl(runtime.cursorUrl);
+        root.setAttribute('data-qmx-pack-cursor', '1');
+        root.style.setProperty('--qmx-pack-cursor', `url("${safeUrl}") ${hx} ${hy}, auto`);
+        root.style.setProperty('--qmx-pack-cursor-pointer', `url("${safeUrl}") ${hx} ${hy}, pointer`);
+      } else {
+        root.removeAttribute('data-qmx-pack-cursor');
+        root.style.removeProperty('--qmx-pack-cursor');
+        root.style.removeProperty('--qmx-pack-cursor-pointer');
+      }
+
+      // Optional Non-Overlapping Corner Sticker
+      mountStickers(runtime);
+
+      styleEl.textContent = [runtime.cssText, st.customCss || ''].filter(Boolean).join('\n\n');
+      persist();
+      ctx.emit('theme:change', { isDark: variant.isDark, themeId: `${pack.manifest.id}:${variantKey}` });
+    };
+
+    const apply = async (opts?: { seedBgDefaults?: boolean; sweep?: boolean }) => {
+      const seq = ++applySeq;
+      if (!st.pack.activePackId) {
+        applySolidTheme();
+        return;
+      }
+
+      const pack = await loadThemePackById(st.pack.activePackId);
+      if (disposed || seq !== applySeq) return;
+      if (!pack) {
+        // Pack disappeared (e.g. cleared IDB): fall back silently to classic solid theme
+        st.pack.activePackId = null;
+        applySolidTheme();
+        return;
+      }
+
+      const runtime = await resolvePackRuntime(pack, st.pack.variant);
+      if (disposed || seq !== applySeq) {
+        for (const u of runtime.objectUrls) {
+          try {
+            URL.revokeObjectURL(u);
+          } catch {
+            // ignore
+          }
+        }
+        return;
+      }
+
+      applyPackRuntime(runtime, Boolean(opts?.seedBgDefaults));
+      if (opts?.sweep) triggerPrismSweep();
+      if (panelOpen) renderPanel();
+    };
+
+    /** Synchronous light re-apply when dragging sliders/toggles on already-loaded pack */
+    const applyFast = () => {
+      if (st.pack.activePackId && activeRuntime && activeRuntime.pack.manifest.id === st.pack.activePackId) {
+        const cloned: ResolvedPackRuntime = { ...activeRuntime, objectUrls: [...activeObjectUrls] };
+        // Keep current object URLs alive without revoking & recreating them during slider drag
+        const savedUrls = activeObjectUrls;
+        activeObjectUrls = [];
+        applyPackRuntime(cloned, false);
+        activeObjectUrls = savedUrls;
+        return;
+      }
+      void apply();
+    };
+
+    const refreshCatalog = async () => {
+      const [builtins, stored] = await Promise.all([fetchBuiltinPackCatalog(), listStoredPacks()]);
+      if (disposed) return;
+      builtinCatalog = builtins;
+      storedPacks = stored;
+      catalogLoaded = true;
+      if (panelOpen) renderPanel();
+    };
+
+    // Initial boot: only loads active pack if user explicitly chose one (0 bytes for unselected packs!)
+    void apply();
+
+    // Events for zero-intrusion prism sweep & empty-doc sticker visibility
+    ctx.on('doc:save', () => triggerPrismSweep());
+    ctx.on('doc:change', () => syncEmptyStickerVisibility());
+    ctx.on('doc:load', () => syncEmptyStickerVisibility());
+
+    // Observe Focus Mode toggle via #app data-quiet / status button without touching core/focus code
+    const appEl = document.getElementById('app');
+    const quietObserver = appEl
+      ? new MutationObserver((mutations) => {
+          for (const m of mutations) {
+            if (m.attributeName === 'data-quiet') {
+              triggerPrismSweep();
+              break;
+            }
+          }
+        })
+      : null;
+    if (appEl && quietObserver) {
+      quietObserver.observe(appEl, { attributes: true, attributeFilter: ['data-quiet'] });
+    }
+    const onStatusClick = (e: Event) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.qmx-status-toggle')) {
+        triggerPrismSweep();
+      }
+    };
+    document.getElementById('slot-statusRight')?.addEventListener('click', onStatusClick);
 
     // Drawer overlay managed solely by this module
     const overlay = document.createElement('div');
@@ -360,7 +988,7 @@ const themesModule: QmxModule = {
         <div class="qmx-drawer-head">
           <div>
             <h2>主题、背景与字体</h2>
-            <div class="qmx-drawer-sub">纯色主题可与自定义背景图自由叠色搭配</div>
+            <div class="qmx-drawer-sub">支持角色主题包、纯色叠图与开源字体定制</div>
           </div>
           <button type="button" class="qmx-icon-btn qmx-drawer-close" data-td-close aria-label="关闭" title="关闭 (Esc)">${ICON_CLOSE}</button>
         </div>
@@ -378,7 +1006,18 @@ const themesModule: QmxModule = {
       panelOpen = open;
       bg.classList.toggle('is-open', open);
       panel.classList.toggle('is-open', open);
-      if (open) renderPanel();
+      if (open) {
+        renderPanel();
+        if (!catalogLoaded) {
+          void refreshCatalog();
+        } else {
+          void listStoredPacks().then((s) => {
+            if (disposed) return;
+            storedPacks = s;
+            if (panelOpen) renderPanel();
+          });
+        }
+      }
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && panelOpen) setOpen(false);
@@ -387,17 +1026,265 @@ const themesModule: QmxModule = {
     bg.addEventListener('click', () => setOpen(false));
     overlay.querySelector('[data-td-close]')?.addEventListener('click', () => setOpen(false));
 
+    const activatePack = async (packId: string, variant?: ThemeVariantKey) => {
+      const pack = await loadThemePackById(packId);
+      if (!pack) {
+        ctx.toast(`无法加载主题包：${packId}`);
+        return;
+      }
+      st.pack.activePackId = pack.manifest.id;
+      st.pack.variant = variant || pack.manifest.defaultVariant;
+      st.pack.bgOverride = false;
+      await apply({ seedBgDefaults: true, sweep: true });
+      if (panelOpen) renderPanel();
+    };
+
+    const getMergedPackEntries = (): Array<{
+      id: string;
+      name: string;
+      author?: string;
+      description: string;
+      tags: string[];
+      defaultVariant: ThemeVariantKey;
+      previewSwatches: string[];
+      isImported: boolean;
+      overridesBuiltin: boolean;
+    }> => {
+      const storedMap = new Map(storedPacks.map((p) => [p.id, p]));
+      const builtinIds = new Set(builtinCatalog.map((b) => b.id));
+      const items: Array<{
+        id: string;
+        name: string;
+        author?: string;
+        description: string;
+        tags: string[];
+        defaultVariant: ThemeVariantKey;
+        previewSwatches: string[];
+        isImported: boolean;
+        overridesBuiltin: boolean;
+      }> = [];
+
+      for (const b of builtinCatalog) {
+        const ov = storedMap.get(b.id);
+        if (ov) {
+          items.push({
+            id: ov.id,
+            name: ov.manifest.name,
+            author: ov.manifest.author,
+            description: ov.manifest.description,
+            tags: [...(ov.manifest.tags || []), '本地覆写'],
+            defaultVariant: ov.manifest.defaultVariant,
+            previewSwatches: ov.manifest.previewSwatches || b.previewSwatches,
+            isImported: true,
+            overridesBuiltin: true
+          });
+        } else {
+          items.push({
+            id: b.id,
+            name: b.name,
+            author: b.author,
+            description: b.description,
+            tags: b.tags || ['内置包'],
+            defaultVariant: b.defaultVariant,
+            previewSwatches: b.previewSwatches,
+            isImported: false,
+            overridesBuiltin: false
+          });
+        }
+      }
+
+      for (const s of storedPacks) {
+        if (builtinIds.has(s.id)) continue;
+        items.push({
+          id: s.id,
+          name: s.manifest.name,
+          author: s.manifest.author,
+          description: s.manifest.description,
+          tags: [...(s.manifest.tags || []), '已导入'],
+          defaultVariant: s.manifest.defaultVariant,
+          previewSwatches: s.manifest.previewSwatches || [],
+          isImported: true,
+          overridesBuiltin: false
+        });
+      }
+      return items;
+    };
+
+    const renderActivePackControls = (): string => {
+      if (!st.pack.activePackId || !activeRuntime || activeRuntime.pack.manifest.id !== st.pack.activePackId) {
+        return '';
+      }
+      const { pack, variantKey, wallpaperSource, stickerSource, cursorSource } = activeRuntime;
+      const manifest = pack.manifest;
+      const darkV = manifest.variants.dark;
+      const lightV = manifest.variants.light;
+      const hasBothVariants = Boolean(darkV && lightV);
+
+      const wpStatus =
+        wallpaperSource === 'override'
+          ? '已挂载本地自定义壁纸'
+          : wallpaperSource === 'pack'
+            ? '主题包内置壁纸'
+            : activeRuntime.variant.bg?.fallbackImage
+              ? '未放图（纯 CSS 氛围晕染降级）'
+              : '未配置（纯色降级）';
+      const stStatus =
+        stickerSource === 'override'
+          ? '已挂载本地角落挂件'
+          : stickerSource === 'pack'
+            ? '主题包内置挂件'
+            : '未配置（静默隐藏，零破图）';
+      const curStatus =
+        cursorSource === 'override'
+          ? '已挂载本地 32×32 指针'
+          : cursorSource === 'pack'
+            ? '主题包内置指针'
+            : '未配置（使用系统默认指针）';
+
+      return `
+        <div class="qmx-pack-controls" data-pack-controls>
+          ${
+            hasBothVariants
+              ? `<div class="qmx-pack-variant-seg">
+                  <button type="button" class="qmx-pack-variant-btn${variantKey === 'dark' ? ' is-active' : ''}" data-pack-variant="dark">
+                    <span>暗色 · ${escapeHtml(darkV!.label)}</span>
+                    <small>${escapeHtml(darkV!.subtitle || '推荐遮罩 84%')}</small>
+                  </button>
+                  <button type="button" class="qmx-pack-variant-btn${variantKey === 'light' ? ' is-active' : ''}" data-pack-variant="light">
+                    <span>浅色 · ${escapeHtml(lightV!.label)}</span>
+                    <small>${escapeHtml(lightV!.subtitle || '推荐遮罩 88%')}</small>
+                  </button>
+                </div>`
+              : ''
+          }
+
+          <div class="qmx-pack-toggles">
+            <label class="qmx-pack-toggle-row">
+              <span>顶部棱镜细边与保存流光</span>
+              <input type="checkbox" data-pack-effects ${st.pack.enableEffects ? 'checked' : ''} />
+            </label>
+            <label class="qmx-pack-toggle-row">
+              <span>显示角落透明挂件（侧栏左下 / 空文档）</span>
+              <input type="checkbox" data-pack-sticker ${st.pack.showSticker ? 'checked' : ''} />
+            </label>
+            <label class="qmx-pack-toggle-row">
+              <span>启用定制鼠标指针（编辑正文保留文本光标）</span>
+              <input type="checkbox" data-pack-cursor ${st.pack.useCursor ? 'checked' : ''} />
+            </label>
+          </div>
+
+          <div class="qmx-pack-assets">
+            <div class="qmx-field-row">
+              <span style="font-size:11.5px;font-weight:600;color:var(--qmx-ink-muted);">素材槽位（本地补图 · IndexedDB 离线保存）</span>
+            </div>
+            <div class="qmx-pack-asset-row">
+              <div class="qmx-pack-asset-info">
+                <strong>衬底壁纸（${variantKey === 'dark' ? '暗色版' : '浅色版'}）</strong>
+                <small>${escapeHtml(wpStatus)}</small>
+              </div>
+              <div class="qmx-row-gap">
+                <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-upload="wallpaper">选图</button>
+                ${wallpaperSource === 'override' ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-clear="wallpaper">清除</button>' : ''}
+              </div>
+            </div>
+            <div class="qmx-pack-asset-row">
+              <div class="qmx-pack-asset-info">
+                <strong>角落挂件（sticker.webp）</strong>
+                <small>${escapeHtml(stStatus)}</small>
+              </div>
+              <div class="qmx-row-gap">
+                <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-upload="sticker">选图</button>
+                ${stickerSource === 'override' ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-clear="sticker">清除</button>' : ''}
+              </div>
+            </div>
+            <div class="qmx-pack-asset-row">
+              <div class="qmx-pack-asset-info">
+                <strong>定制指针（cursor.png · 32×32）</strong>
+                <small>${escapeHtml(curStatus)}</small>
+              </div>
+              <div class="qmx-row-gap">
+                <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-upload="cursor">选图</button>
+                ${cursorSource === 'override' ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-clear="cursor">清除</button>' : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="qmx-pack-foot">
+            <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-pack-export>导出 theme.json</button>
+            ${
+              pack.source === 'imported'
+                ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-pack-delete style="color:#c44536;">移除此导入包</button>'
+                : '<span style="font-size:11px;color:var(--qmx-ink-faint);">按需懒加载 · 零核心入侵</span>'
+            }
+          </div>
+        </div>
+      `;
+    };
+
     const renderPanel = () => {
-      const hasCustomImg = st.bg.mode === 'custom' && Boolean(st.bg.src.trim());
-      const hasAnyBg = hasCustomImg || (st.bg.mode === 'preset' && st.bg.presetId !== 'none');
+      const packEntries = getMergedPackEntries();
+      const usingPack = Boolean(st.pack.activePackId);
+      const packHasLiveBg =
+        usingPack &&
+        !st.pack.bgOverride &&
+        Boolean(activeRuntime?.wallpaperUrl || activeRuntime?.variant.bg?.fallbackImage);
+
+      const hasCustomImg = (!usingPack || st.pack.bgOverride) && st.bg.mode === 'custom' && Boolean(st.bg.src.trim());
+      const hasPresetBg = (!usingPack || st.pack.bgOverride) && st.bg.mode === 'preset' && st.bg.presetId !== 'none';
+      const hasAnyBg = hasCustomImg || hasPresetBg || packHasLiveBg;
+      const showBlurSlider = hasCustomImg || (packHasLiveBg && Boolean(activeRuntime?.wallpaperUrl));
 
       body.innerHTML = `
+        <div class="qmx-pack-section">
+          <div class="qmx-field-row">
+            <label>扩展主题包 (v2)</label>
+            <div class="qmx-row-gap">
+              <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-pack-imp-dir title="选择包含 theme.json 的本地文件夹">导入文件夹</button>
+              <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-pack-imp-zip title="导入 .zip 主题包或 .json 主题清单">导入 .zip</button>
+            </div>
+          </div>
+
+          <div class="qmx-pack-list" data-pack-list>
+            ${
+              packEntries.length
+                ? packEntries
+                    .map((p) => {
+                      const active = st.pack.activePackId === p.id;
+                      const dots = (p.previewSwatches || [])
+                        .map((c) => `<span class="qmx-pack-dot" style="background:${escapeHtml(c)}"></span>`)
+                        .join('');
+                      const tags = p.tags
+                        .slice(0, 3)
+                        .map((t) => `<span class="qmx-pack-tag">${escapeHtml(t)}</span>`)
+                        .join('');
+                      return `
+                        <button type="button" class="qmx-pack-card${active ? ' is-active' : ''}" data-pack-id="${escapeHtml(p.id)}">
+                          <div class="qmx-pack-card-top">
+                            <div class="qmx-pack-prism-strip">${dots}</div>
+                            <div class="qmx-pack-tags">
+                              ${active ? '<span class="qmx-pack-tag is-accent">已启用</span>' : ''}
+                              ${tags}
+                            </div>
+                          </div>
+                          <div class="qmx-pack-title">${escapeHtml(p.name)}</div>
+                          <div class="qmx-pack-desc">${escapeHtml(p.description)}</div>
+                        </button>
+                      `;
+                    })
+                    .join('')
+                : '<div style="font-size:12px;color:var(--qmx-ink-faint);padding:6px 2px;">正在加载主题包目录…</div>'
+            }
+          </div>
+
+          ${renderActivePackControls()}
+        </div>
+
         <div class="qmx-field">
           <div class="qmx-field-row">
-            <label>纯色主题底盘（可与背景图组合）</label>
+            <label>纯色经典底盘（可与背景图组合）</label>
             <div class="qmx-row-gap">
               <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-exp>导出</button>
-              <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-imp>导入</button>
+              <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-imp>导入 JSON</button>
             </div>
           </div>
           <div class="qmx-theme-grid" data-grid></div>
@@ -406,14 +1293,19 @@ const themesModule: QmxModule = {
         <div class="qmx-field qmx-bg-panel">
           <div class="qmx-field-row">
             <label>背景图层与纯色融合</label>
-            ${hasAnyBg ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-bg-clear>恢复纯色</button>' : '<span class="qmx-val-badge">当前纯色</span>'}
+            ${
+              hasAnyBg
+                ? `<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-bg-clear>${packHasLiveBg ? '隐藏包衬底' : '恢复纯色'}</button>`
+                : '<span class="qmx-val-badge">当前纯色</span>'
+            }
           </div>
 
           <div class="qmx-bg-preset-row" data-bg-presets>
             ${BG_PRESETS.map((p) => {
               const active =
-                (p.id === 'none' && st.bg.mode === 'none') ||
-                (st.bg.mode === 'preset' && st.bg.presetId === p.id);
+                !packHasLiveBg &&
+                ((p.id === 'none' && st.bg.mode === 'none') ||
+                  (st.bg.mode === 'preset' && st.bg.presetId === p.id));
               return `
                 <button type="button" class="qmx-bg-chip${active ? ' is-active' : ''}" data-bg-preset="${p.id}">
                   <span class="qmx-bg-chip-thumb" style="${p.swatchStyle}"></span>
@@ -452,7 +1344,7 @@ const themesModule: QmxModule = {
                     <input type="range" class="qmx-range" data-rwash min="0.12" max="0.95" step="0.02" value="${st.bg.wash}" />
                   </div>
                   ${
-                    hasCustomImg
+                    showBlurSlider
                       ? `<div class="qmx-field">
                           <div class="qmx-field-row">
                             <label>背景模糊度</label>
@@ -533,12 +1425,178 @@ const themesModule: QmxModule = {
         </details>
       `;
 
-      // Theme grid
+      // Theme Pack v2 card clicks
+      body.querySelectorAll<HTMLButtonElement>('[data-pack-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.packId;
+          if (!id) return;
+          void activatePack(id).then(() => {
+            if (activeRuntime && activeRuntime.pack.manifest.id === id) {
+              ctx.toast(`已启用主题包：${activeRuntime.pack.manifest.name}（${activeRuntime.variant.label}）`);
+            }
+          });
+        });
+      });
+
+      // Import Theme Pack from local directory
+      body.querySelector('[data-pack-imp-dir]')?.addEventListener('click', () => {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.multiple = true;
+        inp.setAttribute('webkitdirectory', '');
+        inp.onchange = async () => {
+          if (!inp.files?.length) return;
+          try {
+            const record = await importPackFromFolderFiles(inp.files);
+            await refreshCatalog();
+            await activatePack(record.id, record.manifest.defaultVariant);
+            ctx.toast(`已导入主题包：${record.manifest.name}（已持久化到本地 IndexedDB）`);
+          } catch (err) {
+            ctx.toast(`导入主题目录失败：${(err as Error).message}`);
+          }
+        };
+        inp.click();
+      });
+
+      // Import Theme Pack from .zip (or v2 .json)
+      body.querySelector('[data-pack-imp-zip]')?.addEventListener('click', () => {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = '.zip,.json,application/zip,application/json';
+        inp.onchange = async () => {
+          const f = inp.files?.[0];
+          if (!f) return;
+          try {
+            if (f.name.toLowerCase().endsWith('.json')) {
+              const manifest = parseThemePackManifest(JSON.parse(await f.text()), f.name.replace(/\.json$/i, ''));
+              const record: StoredThemePackRecord = {
+                id: manifest.id,
+                manifest,
+                cssText: '',
+                assets: {},
+                updatedAt: new Date().toISOString()
+              };
+              await saveStoredPack(record);
+              await refreshCatalog();
+              await activatePack(record.id, record.manifest.defaultVariant);
+              ctx.toast(`已导入主题清单：${manifest.name}`);
+            } else {
+              const record = await importPackFromZipFile(f);
+              await refreshCatalog();
+              await activatePack(record.id, record.manifest.defaultVariant);
+              ctx.toast(`已解压并启用主题包：${record.manifest.name}`);
+            }
+          } catch (err) {
+            ctx.toast(`导入主题包失败：${(err as Error).message}`);
+          }
+        };
+        inp.click();
+      });
+
+      // Active pack variant switching
+      body.querySelectorAll<HTMLButtonElement>('[data-pack-variant]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const v = btn.dataset.packVariant === 'light' ? 'light' : 'dark';
+          if (st.pack.variant === v && !st.pack.bgOverride) return;
+          st.pack.variant = v;
+          st.pack.bgOverride = false;
+          void apply({ seedBgDefaults: true, sweep: true }).then(() => {
+            if (activeRuntime) {
+              ctx.toast(`已切换至：${activeRuntime.variant.label}`);
+            }
+          });
+        });
+      });
+
+      // Active pack feature toggles
+      body.querySelector<HTMLInputElement>('[data-pack-effects]')?.addEventListener('change', (e) => {
+        st.pack.enableEffects = (e.target as HTMLInputElement).checked;
+        applyFast();
+        if (st.pack.enableEffects) triggerPrismSweep();
+      });
+      body.querySelector<HTMLInputElement>('[data-pack-sticker]')?.addEventListener('change', (e) => {
+        st.pack.showSticker = (e.target as HTMLInputElement).checked;
+        applyFast();
+      });
+      body.querySelector<HTMLInputElement>('[data-pack-cursor]')?.addEventListener('change', (e) => {
+        st.pack.useCursor = (e.target as HTMLInputElement).checked;
+        applyFast();
+      });
+
+      // Per-pack local asset slot upload / clear (IndexedDB persisted)
+      body.querySelectorAll<HTMLButtonElement>('[data-asset-upload]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slot = btn.dataset.assetUpload as PackAssetSlot;
+          const packId = st.pack.activePackId;
+          if (!packId) return;
+          const inp = document.createElement('input');
+          inp.type = 'file';
+          inp.accept = slot === 'cursor' ? 'image/png,image/webp' : 'image/webp,image/png,image/jpeg,image/avif';
+          inp.onchange = async () => {
+            const f = inp.files?.[0];
+            if (!f) return;
+            if (f.size > 15 * 1024 * 1024) {
+              ctx.toast('单张素材请控制在 15 MB 以内（推荐使用 WebP 压缩）');
+              return;
+            }
+            const slotKey = slot === 'wallpaper' ? `wallpaper-${st.pack.variant}` : slot;
+            try {
+              await setAssetOverride(packId, slotKey, f, f.name);
+              if (slot === 'wallpaper') st.pack.bgOverride = false;
+              await apply();
+              ctx.toast(
+                slot === 'wallpaper'
+                  ? `已挂载${st.pack.variant === 'dark' ? '暗色' : '浅色'}版衬底壁纸：${f.name}`
+                  : slot === 'sticker'
+                    ? `已挂载角落挂件：${f.name}`
+                    : `已挂载定制指针：${f.name}`
+              );
+            } catch (err) {
+              ctx.toast(`保存素材失败：${(err as Error).message}`);
+            }
+          };
+          inp.click();
+        });
+      });
+
+      body.querySelectorAll<HTMLButtonElement>('[data-asset-clear]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const slot = btn.dataset.assetClear as PackAssetSlot;
+          const packId = st.pack.activePackId;
+          if (!packId) return;
+          const slotKey = slot === 'wallpaper' ? `wallpaper-${st.pack.variant}` : slot;
+          void removeAssetOverride(packId, slotKey)
+            .then(() => apply())
+            .then(() => ctx.toast('已移除自定义素材并恢复默认降级'));
+        });
+      });
+
+      body.querySelector('[data-pack-export]')?.addEventListener('click', () => {
+        if (!activeRuntime) return;
+        const m = activeRuntime.pack.manifest;
+        downloadBlob(JSON.stringify(m, null, 2), `qmarkdownx-pack-${m.id}.json`, 'application/json');
+        ctx.toast(`已导出主题包清单：${m.name}`);
+      });
+
+      body.querySelector('[data-pack-delete]')?.addEventListener('click', () => {
+        if (!activeRuntime || activeRuntime.pack.source !== 'imported') return;
+        const delId = activeRuntime.pack.manifest.id;
+        const delName = activeRuntime.pack.manifest.name;
+        void deleteStoredPack(delId).then(async () => {
+          const isBuiltinToo = builtinCatalog.some((b) => b.id === delId);
+          if (!isBuiltinToo) st.pack.activePackId = null;
+          await refreshCatalog();
+          await apply({ seedBgDefaults: true });
+          ctx.toast(`已移除导入主题包：${delName}`);
+        });
+      });
+
+      // Classic solid theme grid
       const grid = body.querySelector('[data-grid]')!;
       for (const th of allThemes()) {
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'qmx-theme-card' + (th.id === st.themeId ? ' is-active' : '');
+        card.className = 'qmx-theme-card' + (!usingPack && th.id === st.themeId ? ' is-active' : '');
         card.innerHTML = `
           <div class="qmx-swatch-row">
             <span class="qmx-swatch" style="background:${th.tokens.bg}"></span>
@@ -549,16 +1607,24 @@ const themesModule: QmxModule = {
           <div class="qmx-theme-desc">${escapeHtml(th.description)}</div>
         `;
         card.addEventListener('click', () => {
+          st.pack.activePackId = null;
+          st.pack.bgOverride = false;
           st.themeId = th.id;
-          apply();
+          void apply();
           renderPanel();
         });
         grid.appendChild(card);
       }
 
-      // Theme JSON import / export
+      // Legacy v1 JSON import / export
       body.querySelector('[data-exp]')?.addEventListener('click', () => {
-        const cur = currentTheme();
+        if (usingPack && activeRuntime) {
+          const m = activeRuntime.pack.manifest;
+          downloadBlob(JSON.stringify(m, null, 2), `qmarkdownx-pack-${m.id}.json`, 'application/json');
+          ctx.toast(`已导出主题包：${m.name}`);
+          return;
+        }
+        const cur = currentSolidTheme();
         downloadBlob(JSON.stringify(cur, null, 2), `qmarkdownx-theme-${cur.id}.json`, 'application/json');
         ctx.toast(`已导出主题包：${cur.name}`);
       });
@@ -570,11 +1636,27 @@ const themesModule: QmxModule = {
           const f = inp.files?.[0];
           if (!f) return;
           try {
-            const p = JSON.parse(await f.text()) as ThemePack;
+            const raw = JSON.parse(await f.text()) as Record<string, unknown>;
+            if (raw.variants || raw.schemaVersion === 2) {
+              const manifest = parseThemePackManifest(raw, f.name.replace(/\.json$/i, ''));
+              await saveStoredPack({
+                id: manifest.id,
+                manifest,
+                cssText: '',
+                assets: {},
+                updatedAt: new Date().toISOString()
+              });
+              await refreshCatalog();
+              await activatePack(manifest.id, manifest.defaultVariant);
+              ctx.toast(`已导入并启用 v2 主题包：${manifest.name}`);
+              return;
+            }
+            const p = raw as unknown as ThemePackV1;
             if (!p?.id || !p?.name || !p?.tokens?.bg || !p?.tokens?.ink) throw new Error('字段不完整');
             st.customThemes = [...(st.customThemes || []).filter((x) => x.id !== p.id), p];
+            st.pack.activePackId = null;
             st.themeId = p.id;
-            apply();
+            void apply();
             renderPanel();
             ctx.toast(`已导入并启用主题：${p.name}`);
           } catch {
@@ -589,6 +1671,7 @@ const themesModule: QmxModule = {
         btn.addEventListener('click', () => {
           const id = btn.dataset.bgPreset || 'none';
           const p = BG_PRESETS.find((x) => x.id === id);
+          if (usingPack) st.pack.bgOverride = true;
           if (!p || id === 'none') {
             st.bg.mode = 'none';
             st.bg.presetId = 'none';
@@ -599,16 +1682,17 @@ const themesModule: QmxModule = {
             st.bg.blur = p.defaultBlur;
             st.bg.fit = p.fit;
           }
-          apply();
+          applyFast();
           renderPanel();
         });
       });
 
       body.querySelector('[data-bg-clear]')?.addEventListener('click', () => {
+        if (usingPack) st.pack.bgOverride = true;
         st.bg.mode = 'none';
         st.bg.presetId = 'none';
         st.bg.src = '';
-        apply();
+        applyFast();
         renderPanel();
         ctx.toast('已恢复纯色主题背景');
       });
@@ -622,12 +1706,13 @@ const themesModule: QmxModule = {
           if (!f) return;
           try {
             const dataUrl = await compressImageToDataUrl(f);
+            if (usingPack) st.pack.bgOverride = true;
             st.bg.mode = 'custom';
             st.bg.src = dataUrl;
-            if (st.bg.wash > 0.9 || st.bg.wash < 0.2) st.bg.wash = 0.74;
-            apply();
+            if (st.bg.wash > 0.9 || st.bg.wash < 0.2) st.bg.wash = 0.78;
+            applyFast();
             renderPanel();
-            ctx.toast('自定义背景图已应用，可调节遮罩浓度与纯色主题搭配');
+            ctx.toast('自定义背景图已应用，可调节遮罩浓度与主题色调融合');
           } catch (err) {
             ctx.toast(`读取图片失败：${(err as Error).message}`);
           }
@@ -638,10 +1723,11 @@ const themesModule: QmxModule = {
       body.querySelector('[data-bg-apply-url]')?.addEventListener('click', () => {
         const urlInp = body.querySelector('[data-bg-url]') as HTMLInputElement;
         const val = urlInp.value.trim();
+        if (usingPack) st.pack.bgOverride = true;
         if (!val) {
           st.bg.mode = 'none';
           st.bg.src = '';
-          apply();
+          applyFast();
           renderPanel();
           return;
         }
@@ -651,8 +1737,8 @@ const themesModule: QmxModule = {
         }
         st.bg.mode = 'custom';
         st.bg.src = val;
-        if (st.bg.wash > 0.9) st.bg.wash = 0.74;
-        apply();
+        if (st.bg.wash > 0.9) st.bg.wash = 0.78;
+        applyFast();
         renderPanel();
         ctx.toast('已应用背景图片 URL');
       });
@@ -660,14 +1746,14 @@ const themesModule: QmxModule = {
       body.querySelectorAll<HTMLButtonElement>('[data-bg-fit]').forEach((btn) => {
         btn.addEventListener('click', () => {
           st.bg.fit = (btn.dataset.bgFit as BgConfig['fit']) || 'cover';
-          apply();
+          applyFast();
           renderPanel();
         });
       });
 
       body.querySelector<HTMLInputElement>('[data-bg-card]')?.addEventListener('change', (e) => {
         st.bg.paperCard = (e.target as HTMLInputElement).checked;
-        apply();
+        applyFast();
       });
 
       const washRange = body.querySelector('[data-rwash]') as HTMLInputElement | null;
@@ -675,7 +1761,7 @@ const themesModule: QmxModule = {
       washRange?.addEventListener('input', () => {
         st.bg.wash = Number(washRange.value);
         if (washVal) washVal.textContent = `${Math.round(st.bg.wash * 100)}%`;
-        apply();
+        applyFast();
       });
 
       const blurRange = body.querySelector('[data-rblur]') as HTMLInputElement | null;
@@ -683,7 +1769,7 @@ const themesModule: QmxModule = {
       blurRange?.addEventListener('input', () => {
         st.bg.blur = Number(blurRange.value);
         if (blurVal) blurVal.textContent = `${st.bg.blur}px`;
-        apply();
+        applyFast();
       });
 
       // Body font selector
@@ -692,23 +1778,22 @@ const themesModule: QmxModule = {
       sel.addEventListener('change', () => {
         st.fontPreset = sel.value;
         cf.hidden = sel.value !== 'custom';
-        // Sync mono automatically when picking one of the 4 curated open-source mono families
         if (sel.value in MONO_FONTS) {
           st.monoPreset = sel.value;
         }
-        apply();
+        applyFast();
         renderPanel();
       });
       cf.addEventListener('input', () => {
         st.customFont = cf.value;
-        apply();
+        applyFast();
       });
 
       // Mono font pills
       body.querySelectorAll<HTMLButtonElement>('[data-mono]').forEach((btn) => {
         btn.addEventListener('click', () => {
           st.monoPreset = btn.dataset.mono || 'maple';
-          apply();
+          applyFast();
           renderPanel();
         });
       });
@@ -720,7 +1805,7 @@ const themesModule: QmxModule = {
           const n = Number(r.value);
           v.textContent = `${n}${suf}`;
           fn(n);
-          apply();
+          applyFast();
         });
       };
       bind('[data-rfs]', '[data-vfs]', 'px', (n) => (st.fontSize = n));
@@ -730,12 +1815,12 @@ const themesModule: QmxModule = {
       const cssEl = body.querySelector('[data-css]') as HTMLTextAreaElement;
       cssEl.addEventListener('input', () => {
         st.customCss = cssEl.value;
-        apply();
+        applyFast();
       });
       body.querySelector('[data-clear-css]')?.addEventListener('click', () => {
         st.customCss = '';
         cssEl.value = '';
-        apply();
+        applyFast();
         ctx.toast('已清空自定义 CSS');
       });
     };
@@ -749,32 +1834,90 @@ const themesModule: QmxModule = {
     topBtn.addEventListener('click', () => setOpen(true));
     ctx.registerSlot('topRight', topBtn, 10);
 
+    // Commands for classic themes
     for (const th of BUILTIN_THEMES) {
       ctx.registerCommand({
         id: `mod-themes:use-${th.id}`,
         title: `切换主题：${th.name}`,
         subtitle: th.description,
         run: () => {
+          st.pack.activePackId = null;
+          st.pack.bgOverride = false;
           st.themeId = th.id;
-          apply();
+          void apply();
           ctx.toast(`已切换主题：${th.name}`);
         }
       });
     }
+
+    // Commands for Flandre showcase pack & variant toggle (lazy-loads pack ONLY when executed!)
+    ctx.registerCommand({
+      id: 'mod-themes:pack-flandre-dark',
+      title: '切换主题包：芙兰朵露 · 绯夜地下室（暗色）',
+      subtitle: '东方 Project 角色主题示范包 · 暗色主版',
+      run: async () => {
+        await activatePack('flandre', 'dark');
+        ctx.toast('已切换主题包：芙兰朵露 · 绯夜地下室');
+      }
+    });
+    ctx.registerCommand({
+      id: 'mod-themes:pack-flandre-light',
+      title: '切换主题包：芙兰朵露 · 绯红羊皮纸（浅色）',
+      subtitle: '东方 Project 角色主题示范包 · 日间版',
+      run: async () => {
+        await activatePack('flandre', 'light');
+        ctx.toast('已切换主题包：芙兰朵露 · 绯红羊皮纸');
+      }
+    });
+    ctx.registerCommand({
+      id: 'mod-themes:toggle-pack-variant',
+      title: '切换当前主题包明暗版本（暗色 / 浅色）',
+      run: async () => {
+        if (!st.pack.activePackId || !activeRuntime) {
+          ctx.toast('当前未使用双态主题包');
+          return;
+        }
+        const next: ThemeVariantKey = st.pack.variant === 'dark' ? 'light' : 'dark';
+        if (!activeRuntime.pack.manifest.variants[next]) {
+          ctx.toast('当前主题包仅包含单一明暗版本');
+          return;
+        }
+        st.pack.variant = next;
+        st.pack.bgOverride = false;
+        await apply({ seedBgDefaults: true, sweep: true });
+        if (activeRuntime) ctx.toast(`已切换至：${activeRuntime.variant.label}`);
+      }
+    });
     ctx.registerCommand({
       id: 'mod-themes:open',
       title: '打开主题、背景图与字体定制面板',
       run: () => setOpen(true)
     });
 
-    // Clean unmount: restore pure default Paper tokens cleanly!
+    // Clean unmount: restore pure default Paper tokens, remove stickers, revoke all ObjectURLs!
     return () => {
+      disposed = true;
+      if (sweepTimer) window.clearTimeout(sweepTimer);
+      quietObserver?.disconnect();
+      document.getElementById('slot-statusRight')?.removeEventListener('click', onStatusClick);
       window.removeEventListener('keydown', onKeyDown);
+      clearStickers();
+      revokeActiveObjectUrls();
+      clearPackCustomVars();
+      clearBuiltinPackCache();
       styleEl.remove();
+
       const root = document.documentElement;
       root.removeAttribute('data-qmx-dark');
       root.removeAttribute('data-qmx-has-bg');
       root.removeAttribute('data-qmx-paper-card');
+      root.removeAttribute('data-qmx-paper-custom');
+      root.removeAttribute('data-qmx-theme-pack');
+      root.removeAttribute('data-qmx-theme-variant');
+      root.removeAttribute('data-qmx-pack-effects');
+      root.removeAttribute('data-qmx-pack-cursor');
+      root.removeAttribute('data-qmx-prism-sweep');
+
       for (const cssVar of Object.values(TOKEN_CSS_MAP)) root.style.removeProperty(cssVar);
       root.style.removeProperty('--qmx-font-body');
       root.style.removeProperty('--qmx-font-heading');
@@ -787,6 +1930,10 @@ const themesModule: QmxModule = {
       root.style.removeProperty('--qmx-bg-blur');
       root.style.removeProperty('--qmx-bg-size');
       root.style.removeProperty('--qmx-bg-repeat');
+      root.style.removeProperty('--qmx-bg-position');
+      root.style.removeProperty('--qmx-paper-bg');
+      root.style.removeProperty('--qmx-pack-cursor');
+      root.style.removeProperty('--qmx-pack-cursor-pointer');
     };
   }
 };

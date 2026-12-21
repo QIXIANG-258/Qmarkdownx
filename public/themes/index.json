@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "packs": [
+    {
+      "id": "flandre",
+      "name": "芙兰朵露 · 红魔馆",
+      "author": "Qmarkdownx Showcase",
+      "version": "1.0.0",
+      "description": "暗色「绯夜地下室」× 浅色「绯红羊皮纸」双态角色主题，克制七彩棱镜顶栏、复古暖金代码与语义高亮。",
+      "tags": ["双态", "角色主题", "东方Project"],
+      "defaultVariant": "dark",
+      "previewSwatches": ["#140E10", "#D6384B", "#E8B858", "#52B788", "#38BDF8", "#A855F7"],
+      "variantLabels": {
+        "dark": "绯夜地下室",
+        "light": "绯红羊皮纸"
+      }
+    }
+  ]
+}

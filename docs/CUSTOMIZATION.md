@@ -42,36 +42,77 @@ Qmarkdownx 的一切视觉样式、排版参数、模板片段和命令入口均
 
 ---
 
-## 2. JSON 主题包格式
+## 2. 扩展角色主题包规范（Theme Pack v2）
 
-在 **排版主题** 面板中，可以一键导出当前主题为 `.json` 文件，修改后再导入或分享给他人：
+从 `themes` 模块 v2.0 起，Qmarkdownx 支持零侵入的**目录 / `.zip` 角色主题包**（兼容旧版单文件 `.json`），不改编辑器核心组件与工具栏 SVG 图标，未选中的内置包 0 KB 网络加载。
+
+### 2.1 标准目录结构
+
+```text
+public/themes/<pack-id>/       # 或本地任意文件夹 / .zip 压缩包
+├── theme.json                 # 主题包元信息 + dark/light 双版本 tokens + 遮罩与资产路径
+├── theme.css                  # 可选：以 html[data-qmx-theme-pack="<id>"]:not(.qmx-is-portal) 为作用域
+├── wallpaper.webp             # 可选：16:9 衬底壁纸（也可拆成 wallpaper-dark.webp / wallpaper-light.webp）
+├── sticker.webp               # 可选：透明底角落挂件（仅挂载在侧栏左下角或空文档引导角）
+└── cursor.png                 # 可选：32×32 透明底定制指针（编辑区正文内始终保持文本光标）
+```
+
+> **优雅降级规则**：`wallpaper.webp`、`sticker.webp`、`cursor.png` 均为可选。未提供时自动回退为纯 CSS 氛围底色/纯色背景、静默隐藏贴纸 DOM、保留系统默认指针，无报错、无破图、无空 `src=""`。
+
+### 2.2 接入方式（Web 与桌面端通用）
+
+1. **导入本地目录或 `.zip`**：点击编辑器右上角调色盘按钮 → **角色与扩展主题包** → 点「导入文件夹」或「导入 .zip」，资源会离线持久化到浏览器的 IndexedDB（`qmarkdownx-theme-packs-v1`）。
+2. **给现有主题包补图**：选中任意主题包（例如内置示范包「芙兰朵露 · 红魔馆」）后，可直接在「素材槽位」里分别上传暗/浅衬底壁纸、角落挂件或 32×32 定制指针。
+3. **新增内置角色包（如蕾米莉亚 / 帕秋莉）**：复制 `public/themes/flandre/` 目录，修改 `theme.json`、`theme.css` 与可选素材，再把简要目录项登记到 `public/themes/index.json` 即可。
+
+### 2.3 Theme Pack v2 `theme.json` 示例
 
 ```json
 {
-  "id": "forest-camp",
-  "name": "林间夜营",
-  "description": "深松绿暗色主题示例",
-  "isDark": true,
-  "tokens": {
-    "bg": "#111815",
-    "bgSurface": "#18211d",
-    "bgElevated": "#1f2a25",
-    "bgCode": "#16201c",
-    "ink": "#ece6d8",
-    "inkMuted": "#b0b8b1",
-    "inkFaint": "#6d7870",
-    "accent": "#6ec29e",
-    "accentSoft": "rgba(110, 194, 158, 0.15)",
-    "border": "rgba(236, 230, 216, 0.12)",
-    "borderStrong": "rgba(236, 230, 216, 0.25)",
-    "selection": "rgba(110, 194, 158, 0.26)",
-    "quoteBar": "#6ec29e",
-    "quoteBg": "rgba(110, 194, 158, 0.07)",
-    "syntaxMuted": "#5a6960"
+  "schemaVersion": 2,
+  "id": "flandre",
+  "name": "芙兰朵露 · 红魔馆",
+  "author": "Qmarkdownx Showcase",
+  "version": "1.0.0",
+  "description": "暗色「绯夜地下室」× 浅色「绯红羊皮纸」双态角色主题",
+  "defaultVariant": "dark",
+  "previewSwatches": ["#140E10", "#D6384B", "#E8B858", "#52B788", "#38BDF8", "#A855F7"],
+  "css": "./theme.css",
+  "assets": {
+    "wallpaper": "./wallpaper.webp",
+    "sticker": "./sticker.webp",
+    "stickerPlacement": "both",
+    "cursor": "./cursor.png",
+    "cursorHotspot": [4, 4]
   },
-  "extraCss": ".cm-qmx-h1 { letter-spacing: 0.02em; }"
+  "variants": {
+    "dark": {
+      "label": "绯夜地下室",
+      "isDark": true,
+      "tokens": {
+        "bg": "#140E10",
+        "bgSurface": "#1A1215",
+        "bgElevated": "#21171B",
+        "bgCode": "#24191D",
+        "ink": "#F0E8EA",
+        "inkMuted": "#A8959B",
+        "inkFaint": "#7D676E",
+        "accent": "#D6384B",
+        "accentSoft": "rgba(214, 56, 75, 0.24)",
+        "border": "rgba(240, 232, 234, 0.10)"
+      },
+      "bg": {
+        "wash": 0.84,
+        "position": "right center",
+        "paperCard": true,
+        "paperBg": "rgba(27, 19, 22, 0.84)"
+      }
+    }
+  }
 }
 ```
+
+> 仍完全兼容旧版单文件 JSON（顶层直接含 `id`、`name`、`isDark`、`tokens`、`extraCss`）的导出与导入。
 
 ---
 

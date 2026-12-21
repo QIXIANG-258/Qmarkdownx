@@ -33,11 +33,12 @@ export const BUILTIN_MODULES: BuiltinModuleEntry[] = [
     manifest: {
       id: 'themes',
       name: '主题、背景与字体',
-      version: '1.2.0',
+      version: '2.0.0',
       author: 'Qmarkdownx Core',
-      description: '4 套纯色主题与自定义背景图自由叠色组合，内置 Maple / JetBrains / Geist / Iosevka 开源字体、排版滑块与自定义 CSS。',
+      description:
+        '支持 Theme Pack v2 扩展角色主题包（目录 / .zip 离线导入、明暗双态、可选壁纸/贴纸/指针平滑降级），保留 4 套纯色主题、背景叠色与开源字体。',
       category: 'appearance',
-      weightHint: '零依赖 ~7 KB'
+      weightHint: '零依赖 · 主题包按需懒加载'
     },
     load: () => import('./themes')
   },
