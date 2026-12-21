@@ -4,7 +4,7 @@
 > *A microkernel, truly modular, open-source Markdown writing machine.*
 >
 > - **线上官网与 Web 编辑器**：<https://qmarkdownx.qxtime.dev/>
-> - **Windows 桌面端发布（Tauri 2）**：[Release v0.3.2](https://github.com/QIXIANG-258/Qmarkdownx/releases/tag/v0.3.2)（含 NSIS 安装包、便携 ZIP、Ed25519 签名自动更新清单 `latest.json` 与 `SHA256SUMS.txt`）
+> - **Windows 桌面端发布（Tauri 2）**：[Release v0.3.3](https://github.com/QIXIANG-258/Qmarkdownx/releases/tag/v0.3.3)（含 NSIS 安装包、便携 ZIP、Ed25519 签名更新清单 `latest.json` 与 `SHA256SUMS.txt`）
 > - **自训本地 FIM 补全模型**：[Qmarkdownx-FIM-0.5B](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B) · [Qmarkdownx-FIM-1.5B](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B)
 
 ## 核心设计理念：本体是地基，万物皆模块
@@ -39,10 +39,10 @@ npm run preview  # 本地预览生产构建
 - 自训 FIM 补全模型（语料流水线 & Colab 笔记本）：[training/README.md](training/README.md) · [Hugging Face 模型仓库](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B)
 - 第三方示范模块：[examples/modules/](examples/modules/)
 
-## 桌面端与本地 FIM 引擎（Tauri 2 · 已发布 `v0.3.2`）
+## 桌面端与本地 FIM 引擎（Tauri 2 · 已发布 `v0.3.3`）
 
 所有本地文件读写均已收口在 [src/kernel/fsCore.ts](src/kernel/fsCore.ts)，Web 与桌面端模块生态 100% 通用。
-Windows 原生桌面端（Tauri 2）现已支持 **Ed25519 加密签名应用内自动检查与无缝覆盖升级**（升级时自动释放本地 AI 显存并保留全部文档、离线字体库、模块偏好与已下载 GGUF 模型），启用无白边微内核 Q 图标，内置核心直接新建 `.md`、`Alt+T` 语法速查、14 个可插拔模块（含「自定义字体工坊」）以及 0ms 规则抢答 + 本地 GGUF FIM 引擎（支持 `0.5B` 与 `1.5B` 两档模型、块对齐 KV Cache 滑窗、请求取消与闲置 10 分钟自动释放显存）。官网 `/` 与 `/guide` 采用扁平黑白纸墨 × 交互式 Bento 舞台设计，桌面端启动自动跳过官网直进编辑器。
+Windows 原生桌面端（Tauri 2）支持 **零打扰手动检查更新与 Ed25519 加密签名原地覆盖升级**（绝不后台弹窗催更，仅在你主动打开「模块 → 开发与安全」或命令面板检查时联网，升级前自动保护未保存文档并释放本地 AI 显存，保留全部文档、离线字体库、模块偏好与已下载 GGUF 模型），启用无白边微内核 Q 图标，内置核心直接新建 `.md`、`Alt+T` 语法速查、14 个可插拔模块（含「自定义字体工坊」）以及 0ms 规则抢答 + 本地 GGUF FIM 引擎（支持 `0.5B` 与 `1.5B` 两档模型、块对齐 KV Cache 滑窗、请求取消与闲置 10 分钟自动释放显存）。官网 `/` 与 `/guide` 采用扁平黑白纸墨 × 交互式 Bento 舞台设计，桌面端启动自动跳过官网直进编辑器。
 
 ## License
 

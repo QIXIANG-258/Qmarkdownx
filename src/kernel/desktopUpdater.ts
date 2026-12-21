@@ -8,36 +8,7 @@ import {
 import type { QmarkdownxKernel } from './kernelHost';
 import { escapeHtml } from './mdLite';
 
-const LS_DISMISSED_VER = 'qmarkdownx:updater:dismissed-ver:v1';
-
 const UPDATER_CSS = `
-.qmx-upd-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--qmx-accent) 45%, var(--qmx-border));
-  background: var(--qmx-accent-soft);
-  color: var(--qmx-accent);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: filter 0.15s, transform 0.15s;
-}
-.qmx-upd-pill:hover {
-  filter: brightness(1.06);
-  transform: translateY(-0.5px);
-}
-.qmx-upd-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--qmx-accent);
-  flex-shrink: 0;
-}
 .qmx-upd-backdrop {
   position: fixed;
   inset: 0;
@@ -183,18 +154,22 @@ const UPDATER_CSS = `
 }
 `;
 
+/**
+ * Pure manual, zero-disturbance desktop updater controller.
+ * Never makes background network requests, never pops up on startup, and never adds topbar badges.
+ * Checks and updates strictly when the user explicitly clicks "检查新版本" or runs the command.
+ */
 export class DesktopUpdaterController {
   private kernel: QmarkdownxKernel;
   private onStateChange?: () => void;
   private latestInfo: DesktopUpdateInfo | null = null;
   private checking = false;
   private installing = false;
-  private statusText = '尚未检查更新';
+  private statusText = '仅手动检查（零打扰）';
   private installError = '';
   private progress: DesktopUpdateProgress | null = null;
   private modalOpen = false;
   private modalHost: HTMLElement;
-  private topPill: HTMLButtonElement | null = null;
   private styleEl: HTMLStyleElement;
 
   constructor(kernel: QmarkdownxKernel, onStateChange?: () => void) {
@@ -232,19 +207,11 @@ export class DesktopUpdaterController {
     };
   }
 
-  /** Non-intrusive background update check 3.5s after desktop launch. */
-  scheduleSilentCheck(): void {
-    if (!isTauriDesktop()) return;
-    window.setTimeout(() => {
-      void this.checkNow({ silent: true });
-    }, 3500);
-  }
-
-  async checkNow(opts?: { silent?: boolean }): Promise<DesktopUpdateInfo | null> {
+  /** Triggered strictly by explicit user action (button click or Command Palette). */
+  async checkNow(): Promise<DesktopUpdateInfo | null> {
     if (!isTauriDesktop()) return null;
     if (this.checking) return this.latestInfo;
 
-    const silent = Boolean(opts?.silent);
     this.checking = true;
     this.installError = '';
     this.statusText = '正在连接检查更新…';
@@ -254,28 +221,17 @@ export class DesktopUpdaterController {
       const info = await desktopCheckUpdate();
       this.latestInfo = info;
       if (info.available && info.version) {
-        this.statusText = `发现新版本 v${info.version}`;
-        this.ensureTopPill(info.version);
-        const dismissed = this.getDismissedVersion();
-        if (!silent) {
-          this.openModal();
-        } else if (dismissed !== info.version) {
-          this.kernel.toast(`发现桌面端新版本 v${info.version}，点击右上角更新胶囊即可一键升级`);
-        }
+        this.statusText = `检测到可升级版本 v${info.version}`;
+        this.openModal();
       } else {
         this.statusText = `已是最新版本 (v${info.currentVersion})`;
-        this.removeTopPill();
-        if (!silent) {
-          this.kernel.toast(`当前已是最新版本 v${info.currentVersion}`);
-        }
+        this.kernel.toast(`当前已是最新版本 v${info.currentVersion}`);
       }
       return info;
     } catch (err) {
       const msg = (err as Error).message || String(err);
-      this.statusText = silent ? '自动检查未连通（可稍后手动重试）' : `检查失败：${msg}`;
-      if (!silent) {
-        this.kernel.toast(`检查更新失败：${msg}`);
-      }
+      this.statusText = `检查失败：${msg}`;
+      this.kernel.toast(`检查更新失败：${msg}`);
       return null;
     } finally {
       this.checking = false;
@@ -294,43 +250,6 @@ export class DesktopUpdaterController {
     if (this.installing) return;
     this.modalOpen = false;
     this.modalHost.innerHTML = '';
-  }
-
-  private getDismissedVersion(): string {
-    try {
-      return localStorage.getItem(LS_DISMISSED_VER) || '';
-    } catch {
-      return '';
-    }
-  }
-
-  private setDismissedVersion(ver: string): void {
-    try {
-      localStorage.setItem(LS_DISMISSED_VER, ver);
-    } catch {
-      // ignore
-    }
-  }
-
-  private ensureTopPill(version: string): void {
-    const slot = document.getElementById('slot-topRight');
-    if (!slot) return;
-    if (!this.topPill) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'qmx-upd-pill';
-      btn.id = 'qmx-update-pill';
-      btn.addEventListener('click', () => this.openModal());
-      slot.prepend(btn);
-      this.topPill = btn;
-    }
-    this.topPill.innerHTML = `<span class="qmx-upd-dot" aria-hidden="true"></span><span>更新 v${escapeHtml(version)}</span>`;
-    this.topPill.title = `发现 Qmarkdownx v${version}，点击查看更新日志并一键升级`;
-  }
-
-  private removeTopPill(): void {
-    this.topPill?.remove();
-    this.topPill = null;
   }
 
   private async runInstall(saveFirst: boolean): Promise<void> {
@@ -381,8 +300,8 @@ export class DesktopUpdaterController {
         <div class="qmx-upd-modal">
           <div class="qmx-upd-head">
             <div>
-              <div class="qmx-upd-kicker">QMARKDOWNX DESKTOP · SIGNED AUTO-UPDATE</div>
-              <h2>发现新版本 v${escapeHtml(info.version)}</h2>
+              <div class="qmx-upd-kicker">QMARKDOWNX DESKTOP · MANUAL SIGNED UPDATE</div>
+              <h2>发现可升级版本 v${escapeHtml(info.version)}</h2>
             </div>
             ${
               !this.installing
@@ -394,7 +313,7 @@ export class DesktopUpdaterController {
           <div class="qmx-upd-ver-row">
             <span class="qmx-upd-ver-chip">当前 v${escapeHtml(info.currentVersion)}</span>
             <span style="color:var(--qmx-ink-faint);">→</span>
-            <span class="qmx-upd-ver-chip is-new">最新 v${escapeHtml(info.version)}</span>
+            <span class="qmx-upd-ver-chip is-new">新版 v${escapeHtml(info.version)}</span>
             ${dateStr ? `<span style="color:var(--qmx-ink-faint);margin-left:auto;">${escapeHtml(dateStr)}</span>` : ''}
           </div>
 
@@ -427,15 +346,15 @@ export class DesktopUpdaterController {
 
           <div class="qmx-upd-actions">
             ${
-              !this.installing
-                ? `<button type="button" class="qmx-link-btn" style="font-size:12px;color:var(--qmx-ink-faint);" data-upd-ignore>忽略此版本</button>`
-                : `<span style="font-size:12px;color:var(--qmx-ink-faint);">请勿关闭窗口，安装完成将自动重启…</span>`
+              this.installing
+                ? `<span style="font-size:12px;color:var(--qmx-ink-faint);">请勿关闭窗口，安装完成将自动重启…</span>`
+                : `<span style="font-size:12px;color:var(--qmx-ink-faint);">由你决定是否升级，不会后台推送提醒</span>`
             }
             <div class="qmx-upd-actions-right">
               ${
                 !this.installing
                   ? `
-                <button type="button" class="qmx-btn qmx-btn-outline" data-upd-later>稍后再说</button>
+                <button type="button" class="qmx-btn qmx-btn-outline" data-upd-later>暂不升级</button>
                 ${
                   dirty
                     ? `<button type="button" class="qmx-btn qmx-btn-primary" data-upd-save-go>先保存并升级</button>`
@@ -455,11 +374,6 @@ export class DesktopUpdaterController {
     });
     this.modalHost.querySelector('[data-upd-close]')?.addEventListener('click', () => this.closeModal());
     this.modalHost.querySelector('[data-upd-later]')?.addEventListener('click', () => this.closeModal());
-    this.modalHost.querySelector('[data-upd-ignore]')?.addEventListener('click', () => {
-      if (info.version) this.setDismissedVersion(info.version);
-      this.closeModal();
-      this.kernel.toast(`已忽略 v${info.version} 弹窗提醒（仍可随时在「模块 → 开发与安全」手动升级）`);
-    });
     this.modalHost.querySelector('[data-upd-go]')?.addEventListener('click', () => void this.runInstall(false));
     this.modalHost.querySelector('[data-upd-save-go]')?.addEventListener('click', () => void this.runInstall(true));
   }

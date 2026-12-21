@@ -195,7 +195,7 @@ export function renderPortal(
         <a class="qp-brand" href="/" data-qp-nav="/">
           <span class="qp-brand-mark">${BRAND_MARK_SVG}</span>
           <span>Qmarkdownx</span>
-          <span class="qp-ver">v0.3.2</span>
+          <span class="qp-ver">v0.3.3</span>
         </a>
         <nav class="qp-nav-links" aria-label="主导航">
           <a class="qp-nav-link${page === 'home' ? ' is-active' : ''}" href="/" data-qp-nav="/">产品概览</a>
@@ -226,7 +226,7 @@ export function renderPortal(
             <h3>产品</h3>
             <ul>
               <li><a href="/editor" data-qp-nav="/editor">Web 在线编辑器</a></li>
-              <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.3.2)</a></li>
+              <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.3.3)</a></li>
               <li><a href="/editor?safe=1" data-qp-nav="/editor?safe=1">纯裸核安全模式</a></li>
             </ul>
           </div>
@@ -909,12 +909,12 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             <ul class="qp-ed-list">
               <li>双击直开本地 <code>.md</code>，原生保存与拖拽</li>
               <li>内置自训 <code>0.5B</code> / <code>1.5B</code> 模型，离线 GPU 毫秒级续写</li>
-              <li>支持 Ed25519 签名应用内自动检查与原地无缝升级</li>
+              <li>支持零打扰手动检查更新与 Ed25519 签名原地升级</li>
             </ul>
             <div class="qp-ed-foot">
               <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">
                 ${ICONS.download}
-                <span>下载桌面端 (v0.3.2)</span>
+                <span>下载桌面端 (v0.3.3)</span>
               </a>
               <a class="qp-text-link" href="/guide#g-fim" data-qp-nav="/guide#g-fim">
                 <span>本地 AI 指南</span>${ICONS.arrowRight}
@@ -1010,7 +1010,7 @@ function buildGuideHtml(): string {
                 <tr><th>对比维度</th><th>Web 在线版</th><th>Windows 桌面端 (Tauri 2)</th></tr>
               </thead>
               <tbody>
-                <tr><td><strong>获取与启动</strong></td><td>浏览器访问 <code>qmarkdownx.qxtime.dev/editor</code>，零安装、自动更新</td><td>NSIS 安装版（~5.5 MB）或绿色便携 ZIP（~4 MB），启动直达编辑器，内置 Ed25519 签名自动更新</td></tr>
+                <tr><td><strong>获取与启动</strong></td><td>浏览器访问 <code>qmarkdownx.qxtime.dev/editor</code>，零安装、自动更新</td><td>NSIS 安装版（~5.7 MB）或绿色便携 ZIP（~4.4 MB），启动直达编辑器，支持零打扰手动检查与 Ed25519 签名原地升级</td></tr>
                 <tr><td><strong>本地文件读写</strong></td><td>支持 File System Access API 挂载本地文件夹与单文件读写</td><td>原生磁盘打开/原地保存、记住上次文档、资源管理器拖入与 <code>.md</code> 双击关联</td></tr>
                 <tr><td><strong>FIM 语法补全</strong></td><td>零大模型下载负担：内置 0ms 规则引擎 + 直连本机 Ollama / 自定义远程 API</td><td>内置本地 GGUF 模型管家：一键下载 <code>llama-server</code> 与自训 <code>0.5B</code> / <code>1.5B</code>，Vulkan GPU 加速，支持导入任意自训 GGUF 与闲置 10 分钟自动释显存</td></tr>
                 <tr><td><strong>适用场景</strong></td><td>多设备临时起稿、快速预览、纯规则写作</td><td>日常主力 Markdown 写作、离线长文、追求毫秒级本地 AI 补全</td></tr>

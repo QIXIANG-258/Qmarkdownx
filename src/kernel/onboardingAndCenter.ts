@@ -589,9 +589,9 @@ export class ModuleCenterController {
     const desktopUpdaterCard = updSummary
       ? `
       <div class="qmx-mc-group">
-        <div class="qmx-mc-group-title"><span>桌面端版本与自动更新</span><span>v${escapeHtml(this.kernel.version)}</span></div>
+        <div class="qmx-mc-group-title"><span>桌面端版本与手动更新</span><span>v${escapeHtml(this.kernel.version)}</span></div>
         <p class="qmx-mod-desc" style="margin:0 0 8px;">
-          内置 Tauri 2 官方 <strong>Ed25519 签名热更新</strong>，自动适配系统代理；原地覆盖升级，本地文档、离线字体库、模块配置与已下载 AI 模型全部保留。
+          零打扰设计：平时绝不后台联网检测或弹窗催更，仅在你手动点击下方按钮时通过 <strong>Ed25519 加密签名</strong>检查并按需原地覆盖升级（文档、字体库、模块配置与本地 AI 模型全保留）。
         </p>
         <div class="qmx-mc-summary" style="margin-bottom:8px;">
           <span>状态：<strong>${escapeHtml(updSummary.statusText)}</strong></span>
@@ -659,7 +659,7 @@ export class ModuleCenterController {
     `;
 
     body.querySelector('#btn-check-desktop-update')?.addEventListener('click', () => {
-      void this.desktopUpdater?.checkNow({ silent: false });
+      void this.desktopUpdater?.checkNow();
     });
     body.querySelector('#btn-open-desktop-update')?.addEventListener('click', () => {
       this.close();

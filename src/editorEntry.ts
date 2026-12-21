@@ -31,19 +31,18 @@ export async function mountEditorApp(
       if (paths.length) void kernel.openDesktopPath(paths[0], false);
     });
 
-    // Lazy-load signed desktop auto-updater ONLY inside Tauri desktop shell (0 KB on Web)
+    // Lazy-load manual signed desktop updater ONLY inside Tauri desktop shell (0 KB on Web, 0 background checks)
     void import('./kernel/desktopUpdater').then(({ DesktopUpdaterController }) => {
       const updater = new DesktopUpdaterController(kernel, () => center.refresh());
       center.setDesktopUpdater(updater);
       kernel.registerCoreCommand({
         id: 'core:check-update',
-        title: '检查桌面端更新（Ed25519 签名热更新）',
-        subtitle: '自动检查 GitHub Release 新版本并原地覆盖升级',
+        title: '检查桌面端更新（手动 · Ed25519 签名升级）',
+        subtitle: '仅在手动触发时检查 GitHub Release 新版本并原地覆盖升级',
         run: () => {
-          void updater.checkNow({ silent: false });
+          void updater.checkNow();
         }
       });
-      updater.scheduleSilentCheck();
     });
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "qmarkdownx",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "private": false,
   "description": "A microkernel, truly modular, open-source Markdown writing machine — ultra-lightweight at its core, infinitely extensible with lazy-loaded modules.",
   "type": "module",
