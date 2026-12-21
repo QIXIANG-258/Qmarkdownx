@@ -120,7 +120,7 @@ const SYNTAX_HINT_SECTIONS: Array<{
 ];
 
 export class QmarkdownxKernel {
-  readonly version = '0.3.1';
+  readonly version = '0.3.2';
   readonly safeMode: boolean;
 
   private rootEl: HTMLElement;
@@ -1360,6 +1360,14 @@ export class QmarkdownxKernel {
     } catch {
       return null;
     }
+  }
+
+  isDirty(): boolean {
+    return this.dirty;
+  }
+
+  registerCoreCommand(cmd: QmxCommand): void {
+    this.commands.set(cmd.id, cmd);
   }
 
   private updateTitle(): void {

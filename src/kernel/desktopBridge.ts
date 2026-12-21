@@ -324,3 +324,29 @@ export async function desktopAiImportGguf(): Promise<DesktopAiStatus> {
 export async function desktopAiOpenModelsDir(): Promise<void> {
   await tauriInvoke('qmx_local_ai_open_models_dir');
 }
+
+/* ── Desktop Signed Auto-Updater (tauri-plugin-updater · Ed25519) ── */
+
+export interface DesktopUpdateInfo {
+  currentVersion: string;
+  available: boolean;
+  version: string | null;
+  date: string | null;
+  body: string | null;
+}
+
+export interface DesktopUpdateProgress {
+  stage: 'downloading' | 'installing' | 'restarting';
+  percent: number;
+  downloadedMb: number;
+  totalMb: number;
+  detail: string;
+}
+
+export async function desktopCheckUpdate(): Promise<DesktopUpdateInfo> {
+  return tauriInvoke<DesktopUpdateInfo>('qmx_updater_check');
+}
+
+export async function desktopInstallUpdate(): Promise<void> {
+  await tauriInvoke('qmx_updater_install');
+}

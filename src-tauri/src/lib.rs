@@ -1,7 +1,9 @@
 mod local_ai;
+mod updater;
 
 use base64::Engine as _;
 use local_ai::LocalAiState;
+use updater::UpdaterState;
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -256,7 +258,9 @@ fn qmx_set_window_title(window: Window, title: String) -> Result<(), String> {
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(LocalAiState::default())
+        .manage(UpdaterState::default())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             // Focus main window cleanly on launch
             if let Some(win) = app.get_webview_window("main") {
@@ -301,6 +305,8 @@ pub fn run() {
             local_ai::qmx_local_ai_cancel,
             local_ai::qmx_local_ai_import_gguf,
             local_ai::qmx_local_ai_open_models_dir,
+            updater::qmx_updater_check,
+            updater::qmx_updater_install,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Qmarkdownx Desktop");

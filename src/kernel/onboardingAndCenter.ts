@@ -1,3 +1,5 @@
+import type { DesktopUpdaterController } from './desktopUpdater';
+import { isTauriDesktop } from './desktopBridge';
 import type { QmarkdownxKernel } from './kernelHost';
 import type { ModuleCategory, QmxModuleManifest, SettingField } from './types';
 import { PRESET_PROFILES } from '../modules/registry';
@@ -29,6 +31,7 @@ export class ModuleCenterController {
   private openFieldHints: Set<string> = new Set();
   private rootWrap: HTMLElement;
   private onboardingWrap: HTMLElement;
+  private desktopUpdater?: DesktopUpdaterController;
 
   constructor(kernel: QmarkdownxKernel) {
     this.kernel = kernel;
@@ -36,6 +39,10 @@ export class ModuleCenterController {
     this.onboardingWrap = document.createElement('div');
     document.body.append(this.rootWrap, this.onboardingWrap);
     this.mountCenterShell();
+  }
+
+  setDesktopUpdater(updater: DesktopUpdaterController): void {
+    this.desktopUpdater = updater;
   }
 
   /* ── First-Launch Onboarding Preset Picker (Honest Pros & Trade-offs) ── */
@@ -578,7 +585,33 @@ export class ModuleCenterController {
     }
 
     // Dev & Safe Mode tab
+    const updSummary = isTauriDesktop() && this.desktopUpdater ? this.desktopUpdater.getStatusSummary() : null;
+    const desktopUpdaterCard = updSummary
+      ? `
+      <div class="qmx-mc-group">
+        <div class="qmx-mc-group-title"><span>桌面端版本与自动更新</span><span>v${escapeHtml(this.kernel.version)}</span></div>
+        <p class="qmx-mod-desc" style="margin:0 0 8px;">
+          内置 Tauri 2 官方 <strong>Ed25519 签名热更新</strong>，自动适配系统代理；原地覆盖升级，本地文档、离线字体库、模块配置与已下载 AI 模型全部保留。
+        </p>
+        <div class="qmx-mc-summary" style="margin-bottom:8px;">
+          <span>状态：<strong>${escapeHtml(updSummary.statusText)}</strong></span>
+        </div>
+        <div class="qmx-row-gap" style="flex-wrap:wrap;">
+          <button type="button" class="qmx-btn qmx-btn-outline" id="btn-check-desktop-update" ${updSummary.checking || updSummary.installing ? 'disabled' : ''}>
+            ${updSummary.checking ? '正在检查…' : '检查新版本'}
+          </button>
+          ${
+            updSummary.info?.available && updSummary.info.version
+              ? `<button type="button" class="qmx-btn qmx-btn-primary" id="btn-open-desktop-update">查看并升级 v${escapeHtml(updSummary.info.version)}</button>`
+              : ''
+          }
+        </div>
+      </div>
+      `
+      : '';
+
     body.innerHTML = `
+      ${desktopUpdaterCard}
       <div class="qmx-mc-group">
         <div class="qmx-mc-group-title"><span>微内核扩展契约</span><span>SDK v${this.kernel.version}</span></div>
         <p class="qmx-mod-desc" style="margin:0 0 8px;">
@@ -624,6 +657,14 @@ export class ModuleCenterController {
         </div>
       </div>
     `;
+
+    body.querySelector('#btn-check-desktop-update')?.addEventListener('click', () => {
+      void this.desktopUpdater?.checkNow({ silent: false });
+    });
+    body.querySelector('#btn-open-desktop-update')?.addEventListener('click', () => {
+      this.close();
+      this.desktopUpdater?.openModal();
+    });
 
     body.querySelector('#btn-export-snapshot')?.addEventListener('click', () => {
       const json = this.kernel.exportConfigSnapshot();

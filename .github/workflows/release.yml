@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v0.3.1)'
+        description: 'Release tag name (e.g. v0.3.2)'
         required: true
-        default: 'v0.3.1'
+        default: 'v0.3.2'
 
 permissions:
   contents: write
@@ -38,43 +38,90 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build Tauri 2 Windows app & NSIS installer
+      - name: Verify Tauri updater signing secret
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw "Missing GitHub Actions secret TAURI_SIGNING_PRIVATE_KEY! Add your Ed25519 private key in Repository Settings -> Secrets and variables -> Actions."
+          }
+
+      - name: Build Tauri 2 Windows app & signed NSIS updater artifacts
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run tauri:build
 
-      - name: Package NSIS installer, portable ZIP & SHA256SUMS
+      - name: Package NSIS installer, signature, latest.json, portable ZIP & SHA256SUMS
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}
         run: |
           $pkg = Get-Content -Raw package.json | ConvertFrom-Json
           $ver = $pkg.version
+          $tag = if ($env:RELEASE_TAG) { $env:RELEASE_TAG } else { "v$ver" }
           $out = Join-Path $PWD "release_artifacts"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
 
-          # 1. Copy NSIS installer
+          # 1. Copy NSIS installer & Ed25519 signature (.sig)
           $nsis = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
           if (-not $nsis) { throw "NSIS installer not found!" }
-          $nsisDst = Join-Path $out "Qmarkdownx_${ver}_x64-setup.exe"
+          $sig = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe.sig" | Select-Object -First 1
+          if (-not $sig) { throw "NSIS updater signature (.sig) not found! Check createUpdaterArtifacts and TAURI_SIGNING_PRIVATE_KEY." }
+
+          $nsisName = "Qmarkdownx_${ver}_x64-setup.exe"
+          $nsisDst = Join-Path $out $nsisName
+          $sigDst = Join-Path $out "$nsisName.sig"
           Copy-Item $nsis.FullName $nsisDst -Force
+          Copy-Item $sig.FullName $sigDst -Force
 
           # 2. Create clean single-binary portable ZIP
           $portStage = Join-Path $out "_portable_stage"
           New-Item -ItemType Directory -Force -Path $portStage | Out-Null
           Copy-Item "src-tauri/target/release/qmarkdownx.exe" (Join-Path $portStage "Qmarkdownx.exe") -Force
-          $zipDst = Join-Path $out "Qmarkdownx_${ver}_x64-portable.zip"
+          $zipName = "Qmarkdownx_${ver}_x64-portable.zip"
+          $zipDst = Join-Path $out $zipName
           Compress-Archive -Path (Join-Path $portStage "Qmarkdownx.exe") -DestinationPath $zipDst -Force
           Remove-Item $portStage -Recurse -Force
 
-          # 3. Generate SHA256SUMS.txt
+          # 3. Generate Tauri v2 updater manifest (latest.json)
+          $sigContent = (Get-Content -Raw $sigDst).Trim()
+          $pubDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+          $releaseNotes = @(
+            "Qmarkdownx v$ver 更新内容：",
+            "• 新增独立套件模块「自定义字体工坊」：支持离线导入本地 .ttf/.otf/.woff2 字体文件（IndexedDB 持久化）、标题/正文/代码三轨独立配字、本机字体扫描、在线字体 CSS 接入与实时命中检测。",
+            "• 新增 Tauri 2 官方 Ed25519 加密签名应用内自动检查与一键原地覆盖升级，升级前自动保护未保存文档并释放本地 AI 显存，完整保留本地文档、模块配置、字体库与已下载模型。",
+            "• 导出独立 HTML 同步继承自定义字体，桌面端 CSP 同步放行在线字体样式表。"
+          ) -join "`n"
+
+          $latestObj = [ordered]@{
+            version   = $ver
+            notes     = $releaseNotes
+            pub_date  = $pubDate
+            platforms = [ordered]@{
+              "windows-x86_64" = [ordered]@{
+                signature = $sigContent
+                url       = "https://github.com/QIXIANG-258/Qmarkdownx/releases/download/$tag/$nsisName"
+              }
+            }
+          }
+          $latestDst = Join-Path $out "latest.json"
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($latestDst, ($latestObj | ConvertTo-Json -Depth 5), $utf8NoBom)
+
+          # 4. Generate SHA256SUMS.txt
           $lines = @()
-          foreach ($f in @($nsisDst, $zipDst)) {
+          foreach ($f in @($nsisDst, $sigDst, $zipDst, $latestDst)) {
             $h = (Get-FileHash -Path $f -Algorithm SHA256).Hash.ToLowerInvariant()
             $name = Split-Path -Leaf $f
             $lines += "$h  $name"
           }
-          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
           [System.IO.File]::WriteAllLines((Join-Path $out "SHA256SUMS.txt"), $lines, $utf8NoBom)
 
           Get-ChildItem $out | Format-Table Name, @{N='MB';E={[math]::Round($_.Length/1MB, 2)}} -AutoSize
           Get-Content (Join-Path $out "SHA256SUMS.txt")
+          Get-Content $latestDst
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -84,30 +131,27 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            ## Qmarkdownx v0.3.1 Windows 桌面端正式版
+            ## Qmarkdownx v0.3.2 Windows 桌面端正式版
 
-            **本体是一张安静的纸，其余能力皆可插拔。** 本次发布提供 **纯微内核轻量化安装包（~4–6 MB）**，不包含大模型权重；如需本地 GPU 离线 FIM 补全，在应用内启用「FIM 语法补全」即可按需一键下载自训 `0.5B` / `1.5B` GGUF 模型。
+            **本体是一张安静的纸，其余能力皆可插拔。** 本次发布新增 **官方 Ed25519 签名应用内自动更新** 与 **「自定义字体工坊」独立可插拔模块**，继续保持 **~5.5 MB 纯微内核轻量化安装包**。
 
-            ### v0.3.1 本次更新
-            - **全新「微内核模块 Q」无白边透明图标**：全面替换 Web Favicon、编辑器顶栏与 Windows 桌面端 `.exe` / 安装包全套多尺寸透明图标，彻底消除白边。
-            - **核心级直接新建 `.md`**：顶栏新增「新建」按钮，支持 `Ctrl + N`（桌面端）与 `Alt + N`（全平台）及命令面板 `core:new`；未保存时弹出防丢确认弹窗（保存并新建 / 直接新建 / 取消），保存未命名文档时自动按 Front-Matter `title` 或首个 `# 一级标题` 建议文件名，工作区新建自动防同名覆盖。
-            - **`Alt + T` 左侧 Markdown 语法速查悬浮窗**：不抢写作焦点、自上而下涵盖 15 条常用与扩展语法，10 秒倒计时自动消失，点击任意处或再按 `Alt + T` / `Esc` 立即关闭。
-            - **体验与稳定性修复**：修复打开/新建文档时误亮未保存圆点、桌面端新建空白草稿后重启仍恢复旧文件的问题；同步扁平纸墨官网、懒加载自托管字体与暗色主题同步优化。
+            ### v0.3.2 本次更新
+            - **桌面端应用内自动更新（Tauri 2 官方 Ed25519 签名验证）**：启动自动静默检查、支持系统代理自动识别、右上角非侵入更新胶囊与「模块 → 开发与安全」手动检查入口；升级前提醒保护未保存文档并自动停止本地 `llama-server` 释放显存，原地覆盖安装并保留全部配置、字体库与已下载 GGUF 模型。
+            - **新增第 14 个官方独立套件模块「自定义字体工坊」**：支持离线拖入 `.ttf / .otf / .woff2 / .woff` 本地字体（存入 IndexedDB 持久化）、标题/正文/代码等宽三轨独立配字（与主题模块和平共存）、一键扫描本机已装字体、挂载在线字体 CSS、实时命中检测、字重微调与防合成伪加粗开关。
+            - **导出与体验同步增强**：独立 HTML 导出同步继承当前正文/标题/代码字体；桌面端 CSP 同步允许加载 `https:` 在线 Web 字体样式表。
 
-            ### 下载说明（二选一）
-            - **`Qmarkdownx_*_x64-setup.exe`（NSIS 安装版 · 推荐）**：中英双语向导、免管理员权限安装、自动注册 `.md` / `.markdown` 双击直开关联与快捷方式。
+            ### 下载与升级说明
+            - **老版本升级**：直接下载运行 `Qmarkdownx_0.3.2_x64-setup.exe` 原地覆盖即可（无需卸载，数据与模型 100% 保留）；升级到 `v0.3.2` 之后，未来所有新版本都将支持在软件内一键自动检测、签名校验与升级重启。
+            - **`Qmarkdownx_*_x64-setup.exe`（NSIS 安装版 · 推荐）**：中英双语向导、免管理员权限安装、自动注册 `.md` / `.markdown` 双击直开关联，支持应用内自动热更新。
             - **`Qmarkdownx_*_x64-portable.zip`（绿色便携版）**：内含单个 `Qmarkdownx.exe`，不写注册表、解压即用。
-            - **`SHA256SUMS.txt`**：安装包 SHA-256 完整性校验值。
-
-            ### 核心特性
-            - **微内核 × 13 官方懒加载模块**：裸核极简写作起步，按需热插拔大纲、纯净阅读、LaTeX 公式、多语言高亮、本地工作区与图片导出，支持配置快照 JSON 一键迁移与 `?safe=1` 安全模式。
-            - **纯色主题 × 自定义背景图叠色 + 四款自托管开源字体**：素纸 / 墨夜 / 报刊 / 冷灰底盘可与本地上传图片或纹理自由融合，内置 **Maple Mono**、**JetBrains Mono**、**Geist Mono**、**Iosevka** 离线字体。
-            - **内置本地 FIM 语法补全管家**：一键下载 `llama-server`（Vulkan GPU / CPU）与自训 [`Qmarkdownx-FIM-0.5B`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-0.5B) / [`Qmarkdownx-FIM-1.5B`](https://huggingface.co/QIXIANG-259/Qmarkdownx-FIM-1.5B)，支持规则 0ms 抢答、块对齐 KV Cache、前缀匹配防闪烁与闲置 10 分钟自动释显存。
+            - **`latest.json` / `*.exe.sig` / `SHA256SUMS.txt`**：应用内自动更新清单、Ed25519 签名文件与 SHA-256 校验值。
 
             ### 安全提示（SmartScreen）
             - 个人开源项目暂未购买商业 EV 代码签名证书，Windows 首次运行可能弹出 SmartScreen 提示，点击 **「更多信息 → 仍要运行」** 即可；你也可以核对 `SHA256SUMS.txt` 或直接克隆本仓库执行 `npm run tauri:build` 自行编译。
             - 在线体验与使用指南：https://qmarkdownx.qxtime.dev/
           files: |
             release_artifacts/*.exe
+            release_artifacts/*.exe.sig
             release_artifacts/*.zip
+            release_artifacts/latest.json
             release_artifacts/SHA256SUMS.txt

@@ -211,7 +211,7 @@ fn emit_progress(app: &AppHandle, stage: &str, percent: u8, downloaded_mb: f64, 
     }
 }
 
-fn detect_system_proxy() -> Option<String> {
+pub(crate) fn detect_system_proxy() -> Option<String> {
     for key in ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"] {
         if let Ok(val) = std::env::var(key) {
             let trimmed = val.trim();

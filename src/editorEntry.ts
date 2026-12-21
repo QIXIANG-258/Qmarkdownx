@@ -30,6 +30,21 @@ export async function mountEditorApp(
       const paths = (ev as CustomEvent<{ paths?: string[] }>).detail?.paths || [];
       if (paths.length) void kernel.openDesktopPath(paths[0], false);
     });
+
+    // Lazy-load signed desktop auto-updater ONLY inside Tauri desktop shell (0 KB on Web)
+    void import('./kernel/desktopUpdater').then(({ DesktopUpdaterController }) => {
+      const updater = new DesktopUpdaterController(kernel, () => center.refresh());
+      center.setDesktopUpdater(updater);
+      kernel.registerCoreCommand({
+        id: 'core:check-update',
+        title: '检查桌面端更新（Ed25519 签名热更新）',
+        subtitle: '自动检查 GitHub Release 新版本并原地覆盖升级',
+        run: () => {
+          void updater.checkNow({ silent: false });
+        }
+      });
+      updater.scheduleSilentCheck();
+    });
   }
 
   const restoreDesktopFile = async () => {
