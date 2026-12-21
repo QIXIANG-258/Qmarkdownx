@@ -91,7 +91,8 @@ const BUILTIN_THEMES: ThemePack[] = [
   }
 ];
 
-const CJK_FALLBACK = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif';
+const CJK_FALLBACK = '"PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif';
+const MONO_CJK_FALLBACK = 'Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", monospace';
 
 const BODY_FONTS: Record<string, { label: string; hint: string; stack: string }> = {
   maple: {
@@ -127,11 +128,11 @@ const BODY_FONTS: Record<string, { label: string; hint: string; stack: string }>
 };
 
 const MONO_FONTS: Record<string, { label: string; stack: string }> = {
-  maple: { label: 'Maple Mono（默认）', stack: '"Maple Mono", Consolas, monospace' },
-  jetbrains: { label: 'JetBrains Mono', stack: '"JetBrains Mono", Consolas, monospace' },
-  geist: { label: 'Geist Mono', stack: '"Geist Mono", Consolas, monospace' },
-  iosevka: { label: 'Iosevka', stack: '"Iosevka", Consolas, monospace' },
-  system: { label: '系统默认等宽', stack: 'ui-monospace, SFMono-Regular, Consolas, monospace' }
+  maple: { label: 'Maple Mono（默认）', stack: `"Maple Mono", ${MONO_CJK_FALLBACK}` },
+  jetbrains: { label: 'JetBrains Mono', stack: `"JetBrains Mono", ${MONO_CJK_FALLBACK}` },
+  geist: { label: 'Geist Mono', stack: `"Geist Mono", ${MONO_CJK_FALLBACK}` },
+  iosevka: { label: 'Iosevka', stack: `"Iosevka", ${MONO_CJK_FALLBACK}` },
+  system: { label: '系统默认等宽', stack: `ui-monospace, SFMono-Regular, ${MONO_CJK_FALLBACK}` }
 };
 
 interface BgPreset {

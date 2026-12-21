@@ -67,9 +67,9 @@ const MAX_FONT_FILE_BYTES = 45 * 1024 * 1024; // 45 MB (covers full CJK OTF/TTF)
 const ALLOWED_EXTS = new Set(['woff2', 'woff', 'otf', 'ttf']);
 
 const FALLBACK_STACKS: Record<FallbackKind, string> = {
-  sans: '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif',
+  sans: '"PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif',
   serif: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif',
-  mono: '"Maple Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  mono: '"Maple Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", monospace',
   none: ''
 };
 

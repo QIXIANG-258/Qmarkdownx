@@ -23,7 +23,7 @@ body.qmx-is-portal {
   padding: 0;
   background: #faf9f5;
   color: #141514;
-  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -77,8 +77,8 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   --qp-grain-opacity: 0.032;
   --qp-grain-blend: multiply;
   --qp-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --qp-font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --qp-font-mono: "Maple Mono", ui-monospace, Consolas, monospace;
+  --qp-font-sans: "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  --qp-font-mono: "Maple Mono", ui-monospace, Consolas, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", monospace;
   min-height: 100vh;
   background: var(--qp-bg);
   color: var(--qp-ink);
@@ -217,8 +217,10 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 }
 .qp-ver {
   font-family: var(--qp-font-mono);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
   padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid var(--qp-border);
@@ -343,7 +345,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 .qp-kicker {
   font-family: var(--qp-font-mono);
   font-size: 11.5px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--qp-ink-muted);
@@ -357,15 +359,17 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   margin: 0 0 12px;
   font-size: clamp(28px, 3.4vw, 38px);
   font-weight: 600;
-  line-height: 1.18;
-  letter-spacing: -0.026em;
+  line-height: 1.2;
+  letter-spacing: -0.024em;
   color: var(--qp-ink);
+  text-wrap: balance;
 }
 .qp-sec-head p {
   margin: 0;
   font-size: 16px;
   line-height: 1.65;
   color: var(--qp-ink-secondary);
+  text-wrap: pretty;
 }
 
 /* Subtle Below-the-Fold Reveal */
@@ -422,9 +426,10 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   margin: 0 0 20px;
   font-size: clamp(38px, 5.2vw, 60px);
   font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.034em;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
   color: var(--qp-ink);
+  text-wrap: balance;
 }
 .qp-hero-lead {
   margin: 0 0 32px;
@@ -432,6 +437,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   line-height: 1.68;
   color: var(--qp-ink-secondary);
   max-width: 560px;
+  text-wrap: pretty;
 }
 .qp-hero-cta {
   display: inline-flex;
@@ -564,8 +570,9 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 }
 .qp-rail-label {
   font-family: var(--qp-font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.1em;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--qp-ink-muted);
 }
@@ -598,7 +605,8 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   padding-top: 12px;
   border-top: 1px solid var(--qp-border);
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
   color: var(--qp-ink-muted);
   line-height: 1.6;
 }
@@ -924,7 +932,8 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 }
 .qp-bento-tag {
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
+  font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--qp-ink-muted);
@@ -941,6 +950,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   font-size: 14px;
   line-height: 1.62;
   color: var(--qp-ink-secondary);
+  text-wrap: balance;
 }
 
 /* Bento Widget A: Interactive Hot-Plug Module Toggles */
@@ -999,7 +1009,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 }
 .qp-mod-cat {
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--qp-ink-muted);
 }
 .qp-switch {
@@ -1093,12 +1103,13 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   font-size: 13px;
   line-height: 1.6;
   color: var(--qp-ink);
+  text-wrap: balance;
 }
 .qp-wash-paper small {
   display: block;
   margin-top: 4px;
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--qp-ink-muted);
 }
 
@@ -1221,12 +1232,13 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 }
 .qp-chip {
   font-family: var(--qp-font-mono);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 11.5px;
+  font-weight: 600;
   padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid var(--qp-border-strong);
   color: var(--qp-ink-secondary);
+  font-variant-numeric: tabular-nums;
 }
 .qp-edition.is-featured .qp-chip {
   background: var(--qp-cta-bg);
@@ -1238,6 +1250,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   font-size: 15px;
   line-height: 1.65;
   color: var(--qp-ink);
+  text-wrap: balance;
 }
 .qp-ed-list {
   list-style: none;
@@ -1254,6 +1267,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 .qp-ed-list li {
   padding-left: 18px;
   position: relative;
+  text-wrap: pretty;
 }
 .qp-ed-list li::before {
   content: "—";
@@ -1298,14 +1312,16 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   margin: 0 0 14px;
   font-size: clamp(28px, 3.6vw, 40px);
   font-weight: 700;
-  line-height: 1.16;
-  letter-spacing: -0.028em;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
 }
 .qp-final-cta p {
   margin: 0 0 30px;
   font-size: 15.5px;
   line-height: 1.65;
   color: var(--qp-ink-secondary);
+  text-wrap: pretty;
 }
 
 /* ── Multi-Column Minimal Footer ── */
@@ -1329,6 +1345,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   font-size: 13.5px;
   line-height: 1.65;
   color: var(--qp-ink-muted);
+  text-wrap: balance;
 }
 .qp-footer-col h3 {
   margin: 0 0 14px;
@@ -1395,7 +1412,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
 }
 .qp-toc-title {
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.1em;
   color: var(--qp-ink-muted);
@@ -1438,14 +1455,16 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   margin: 0 0 14px;
   font-size: clamp(30px, 3.6vw, 40px);
   font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.028em;
+  line-height: 1.2;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
 }
 .qp-guide-intro {
   margin: 0 0 36px;
   font-size: 15.5px;
   line-height: 1.72;
   color: var(--qp-ink-secondary);
+  text-wrap: pretty;
 }
 .qp-guide-sec {
   padding-top: 38px;
@@ -1470,6 +1489,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   font-size: 14.5px;
   line-height: 1.78;
   color: var(--qp-ink-secondary);
+  text-wrap: pretty;
 }
 .qp-guide-sec ul,
 .qp-guide-sec ol {
@@ -1512,7 +1532,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   border-bottom: 1px solid var(--qp-border);
   background: var(--qp-surface-soft);
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--qp-ink-muted);
 }
 .qp-copy-btn {
@@ -1523,7 +1543,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   background: var(--qp-surface);
   color: var(--qp-ink-secondary);
   font-family: var(--qp-font-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   padding: 3px 9px;
   border-radius: 6px;
   cursor: pointer;
@@ -1585,6 +1605,7 @@ html.qmx-is-portal[data-portal-dark="1"] body.qmx-is-portal {
   font-size: 13.5px;
   line-height: 1.7;
   color: var(--qp-ink-secondary);
+  text-wrap: pretty;
 }
 .qp-guide-cta {
   margin-top: 52px;

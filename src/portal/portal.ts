@@ -340,7 +340,7 @@ function bindHomeInteractions(root: HTMLElement, cleanups: Array<() => void>): v
       const doneCount = checklistState.filter(Boolean).length;
       const items = [
         '本体只保留写作、实时渲染与本地读写',
-        '其余 13 项能力按需懒加载，零冗余依赖',
+        '其余 14 项能力按需懒加载，零冗余依赖',
         '点击这里亲自勾选一个任务试试手感'
       ];
       stageBody.innerHTML = `
@@ -354,7 +354,7 @@ function bindHomeInteractions(root: HTMLElement, cleanups: Array<() => void>): v
             </ul>
             <div class="qp-rail-meta">
               模式 · 实时写作<br/>
-              已装配 · 4 / 13 模块<br/>
+              已装配 · 4 / 14 模块<br/>
               已完成 · ${doneCount} / ${items.length} 项
             </div>
           </aside>
@@ -695,7 +695,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
         <div class="qp-hero-center">
           <a class="qp-release-pill" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">
             <span class="qp-pill-dot" aria-hidden="true"></span>
-            <span>v0.3.1 现已发布 · 全新图标、直接新建 .md 与 Alt+T 语法速查</span>
+            <span>v0.3.3 现已发布 · 自定义字体工坊与零打扰签名更新</span>
             ${ICONS.arrowRight}
           </a>
           <h1>本体是一张安静的纸，<br/>其余能力皆可插拔。</h1>
@@ -798,7 +798,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
                   (c, idx) => `<button type="button" class="qp-mini-tab${idx === 0 ? ' is-active' : ''}" data-fim-case="${c.id}">${escapeHtml(c.label)}</button>`
                 ).join('')}
               </div>
-              <span id="qp-bento-fim-hint" style="font-family:var(--qp-font-mono);font-size:11px;color:var(--qp-ink-muted);"></span>
+              <span id="qp-bento-fim-hint" style="font-family:var(--qp-font-mono);font-size:11.5px;color:var(--qp-ink-muted);"></span>
             </div>
             <div class="qp-fim-snippet" id="qp-bento-fim-box"></div>
           </article>
@@ -837,7 +837,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
                   ([id, f], idx) => `
                 <button type="button" class="qp-font-pill${idx === 0 ? ' is-active' : ''}" data-typo-pick="${id}">
                   <span>${escapeHtml(f.name)}</span>
-                  <span style="font-family:var(--qp-font-mono);font-size:10.5px;opacity:0.72;">${escapeHtml(f.tag)}</span>
+                  <span style="font-family:var(--qp-font-mono);font-size:11.5px;opacity:0.76;">${escapeHtml(f.tag)}</span>
                 </button>`
                 )
                 .join('')}
