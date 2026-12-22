@@ -10,14 +10,20 @@
   "previewSwatches": ["#140E10", "#D6384B", "#E8B858", "#52B788", "#38BDF8", "#A855F7"],
   "css": "./theme.css",
   "assets": {
+    "sticker": "./sticker.webp",
     "stickerAlt": "芙兰朵露 · 角落挂件",
     "stickerPlacement": "both",
-    "cursorHotspot": [4, 4]
+    "cursor": "./cursor.png",
+    "cursorHotspot": [4, 4],
+    "caretIdle": "./caret-idle.webp",
+    "caretRun": "./caret-run.webp",
+    "caretRunFrames": 4,
+    "caretSize": 32
   },
   "variants": {
     "dark": {
       "label": "绯夜地下室",
-      "subtitle": "暗色主版 · 默认遮罩 84%",
+      "subtitle": "暗色主版 · 月夜玫瑰露台",
       "isDark": true,
       "tokens": {
         "bg": "#140E10",
@@ -52,7 +58,8 @@
       },
       "bg": {
         "fallbackImage": "radial-gradient(52% 62% at 88% 22%, rgba(214, 56, 75, 0.42), transparent 68%), radial-gradient(46% 52% at 82% 72%, rgba(168, 85, 247, 0.34), transparent 70%), radial-gradient(38% 42% at 64% 48%, rgba(232, 184, 88, 0.24), transparent 72%), radial-gradient(42% 48% at 14% 84%, rgba(56, 189, 248, 0.16), transparent 74%)",
-        "wash": 0.84,
+        "wallpaper": "./wallpaper-dark.webp",
+        "wash": 0.36,
         "blur": 0,
         "fit": "cover",
         "position": "right center",
@@ -62,7 +69,7 @@
     },
     "light": {
       "label": "绯红羊皮纸",
-      "subtitle": "浅色日间 · 默认遮罩 88%",
+      "subtitle": "浅色日间 · 雾湖白玫瑰园",
       "isDark": false,
       "tokens": {
         "bg": "#F4ECE2",
@@ -97,7 +104,8 @@
       },
       "bg": {
         "fallbackImage": "radial-gradient(54% 62% at 88% 20%, rgba(184, 41, 61, 0.24), transparent 68%), radial-gradient(46% 52% at 80% 76%, rgba(168, 85, 247, 0.18), transparent 70%), radial-gradient(42% 46% at 62% 44%, rgba(232, 184, 88, 0.22), transparent 72%), radial-gradient(40% 46% at 12% 86%, rgba(56, 189, 248, 0.12), transparent 74%)",
-        "wash": 0.88,
+        "wallpaper": "./wallpaper-light.webp",
+        "wash": 0.38,
         "blur": 0,
         "fit": "cover",
         "position": "right center",

@@ -1,3 +1,4 @@
+import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { downloadBlob } from '../kernel/fsCore';
 import { escapeHtml } from '../kernel/mdLite';
 import type { QmxModule } from '../kernel/types';
@@ -45,6 +46,7 @@ interface ActivePackPrefs {
   activePackId: string | null;
   variant: ThemeVariantKey;
   showSticker: boolean;
+  showCaretCompanion: boolean;
   useCursor: boolean;
   enableEffects: boolean;
   bgOverride: boolean;
@@ -248,6 +250,7 @@ const DEFAULT_PACK_PREFS: ActivePackPrefs = {
   activePackId: null,
   variant: 'dark',
   showSticker: true,
+  showCaretCompanion: true,
   useCursor: true,
   enableEffects: true,
   bgOverride: false
@@ -334,6 +337,66 @@ html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) label {
 }
 @media (prefers-reduced-motion: reduce) {
   .qmx-pack-sticker-empty { transition: none; }
+}
+
+/* Zero-Intrusion Pixel Caret Companion (stands behind caret when idle, runs forward while typing!) */
+.qmx-editor-host .cm-editor {
+  position: relative;
+}
+.qmx-caret-companion {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: transform 0.11s linear, opacity 0.18s ease;
+}
+.qmx-caret-companion.is-scroll-snap {
+  transition: opacity 0.18s ease;
+}
+.qmx-caret-companion.is-visible {
+  opacity: 1;
+}
+.qmx-caret-companion.is-visible.is-midline {
+  opacity: 0.42;
+}
+.qmx-caret-sprite {
+  width: var(--qmx-caret-size, 32px);
+  height: var(--qmx-caret-size, 32px);
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 100% 100%;
+  background-image: var(--qmx-caret-idle);
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  transform-origin: center bottom;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.24));
+}
+.qmx-caret-companion[data-dir="left"] .qmx-caret-sprite {
+  transform: scaleX(-1);
+}
+.qmx-caret-companion[data-state="run"][data-has-run="1"] .qmx-caret-sprite {
+  background-image: var(--qmx-caret-run);
+  background-size: calc(var(--qmx-caret-size, 32px) * var(--qmx-caret-frames, 4)) var(--qmx-caret-size, 32px);
+  animation: qmx-caret-run-strip 0.34s steps(var(--qmx-caret-frames, 4), end) infinite;
+}
+.qmx-caret-companion[data-state="run"][data-has-run="0"] .qmx-caret-sprite {
+  animation: qmx-caret-fallback-hop 0.28s ease-in-out infinite;
+}
+@keyframes qmx-caret-run-strip {
+  from { background-position: 0px 0px; }
+  to { background-position: calc(var(--qmx-caret-size, 32px) * var(--qmx-caret-frames, 4) * -1) 0px; }
+}
+@keyframes qmx-caret-fallback-hop {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qmx-caret-companion { transition: none !important; }
+  .qmx-caret-companion .qmx-caret-sprite { animation: none !important; }
 }
 
 /* Theme Pack v2 Drawer UI */
@@ -600,6 +663,157 @@ const themesModule: QmxModule = {
     let sweepTimer: number | undefined;
     let sidebarStickerEl: HTMLElement | null = null;
     let emptyStickerEl: HTMLElement | null = null;
+    let caretSyncHook: (() => void) | null = null;
+
+    const getCaretCompanionState = () => ({
+      enabled: Boolean(st.pack.activePackId && st.pack.showCaretCompanion && activeRuntime?.caretIdleUrl),
+      idleUrl: activeRuntime?.caretIdleUrl || null,
+      runUrl: activeRuntime?.caretRunUrl || null,
+      runFrames: activeRuntime?.caretRunFrames || 4,
+      size: activeRuntime?.caretSize || 32
+    });
+
+    const caretCompanionPlugin = ViewPlugin.fromClass(
+      class {
+        view: EditorView;
+        wrap: HTMLElement;
+        sprite: HTMLElement;
+        stopTimer?: number;
+        prevHead: number;
+        onScrollBound: () => void;
+        onResizeBound: () => void;
+
+        constructor(view: EditorView) {
+          this.view = view;
+          this.prevHead = view.state.selection.main.head;
+          this.wrap = document.createElement('div');
+          this.wrap.className = 'qmx-caret-companion';
+          this.wrap.setAttribute('data-qmx-caret-companion', '1');
+          this.wrap.setAttribute('data-state', 'idle');
+          this.wrap.setAttribute('data-dir', 'right');
+          this.wrap.setAttribute('data-has-run', '0');
+          this.wrap.setAttribute('aria-hidden', 'true');
+
+          this.sprite = document.createElement('div');
+          this.sprite.className = 'qmx-caret-sprite';
+          this.wrap.appendChild(this.sprite);
+          view.dom.appendChild(this.wrap);
+
+          this.onScrollBound = () => this.scheduleMeasure(true);
+          this.onResizeBound = () => this.scheduleMeasure(true);
+          view.scrollDOM.addEventListener('scroll', this.onScrollBound, { passive: true });
+          window.addEventListener('resize', this.onResizeBound, { passive: true });
+
+          caretSyncHook = () => {
+            this.applyAssets();
+            this.scheduleMeasure(true);
+          };
+          this.applyAssets();
+          this.scheduleMeasure(true);
+        }
+
+        applyAssets() {
+          const cfg = getCaretCompanionState();
+          if (!cfg.enabled || !cfg.idleUrl) {
+            this.wrap.classList.remove('is-visible');
+            this.wrap.setAttribute('data-state', 'idle');
+            return;
+          }
+          const safeIdle = escapeCssUrl(cfg.idleUrl);
+          this.wrap.style.setProperty('--qmx-caret-size', `${cfg.size}px`);
+          this.wrap.style.setProperty('--qmx-caret-frames', String(cfg.runFrames));
+          this.wrap.style.setProperty('--qmx-caret-idle', `url("${safeIdle}")`);
+          if (cfg.runUrl) {
+            this.wrap.style.setProperty('--qmx-caret-run', `url("${escapeCssUrl(cfg.runUrl)}")`);
+            this.wrap.setAttribute('data-has-run', '1');
+          } else {
+            this.wrap.style.removeProperty('--qmx-caret-run');
+            this.wrap.setAttribute('data-has-run', '0');
+          }
+        }
+
+        triggerRun(dir: 'right' | 'left') {
+          this.wrap.setAttribute('data-dir', dir);
+          this.wrap.setAttribute('data-state', 'run');
+          if (this.stopTimer) window.clearTimeout(this.stopTimer);
+          this.stopTimer = window.setTimeout(() => {
+            this.wrap.setAttribute('data-state', 'idle');
+            this.wrap.setAttribute('data-dir', 'right');
+          }, 340);
+        }
+
+        scheduleMeasure(snapScroll: boolean) {
+          const cfg = getCaretCompanionState();
+          if (!cfg.enabled || !cfg.idleUrl) {
+            this.wrap.classList.remove('is-visible');
+            return;
+          }
+          const viewName = ctx.getActiveView();
+          if (viewName !== 'live' && viewName !== 'source') {
+            this.wrap.classList.remove('is-visible');
+            return;
+          }
+          this.view.requestMeasure({
+            key: 'qmx-caret-companion',
+            read: (view) => {
+              const head = view.state.selection.main.head;
+              const coords = view.coordsAtPos(head);
+              if (!coords) return null;
+              const hostRect = view.dom.getBoundingClientRect();
+              const scrollRect = view.scrollDOM.getBoundingClientRect();
+              if (coords.bottom < scrollRect.top + 4 || coords.top > scrollRect.bottom - 4) {
+                return null;
+              }
+              const line = view.state.doc.lineAt(head);
+              const isMidline = head < line.to;
+              const size = cfg.size;
+              let left = coords.right - hostRect.left + 4;
+              const maxLeft = Math.max(8, hostRect.width - size - 8);
+              if (left > maxLeft) left = maxLeft;
+              const top = coords.bottom - hostRect.top - size + 3 - (isMidline ? 4 : 0);
+              return { left, top, isMidline };
+            },
+            write: (pos) => {
+              if (!pos) {
+                this.wrap.classList.remove('is-visible');
+                return;
+              }
+              this.wrap.classList.toggle('is-scroll-snap', snapScroll);
+              this.wrap.classList.toggle('is-midline', pos.isMidline);
+              this.wrap.style.transform = `translate3d(${Math.round(pos.left)}px, ${Math.round(pos.top)}px, 0)`;
+              this.wrap.classList.add('is-visible');
+            }
+          });
+        }
+
+        update(u: ViewUpdate) {
+          const cfg = getCaretCompanionState();
+          if (!cfg.enabled || !cfg.idleUrl) {
+            this.wrap.classList.remove('is-visible');
+            this.prevHead = u.state.selection.main.head;
+            return;
+          }
+          const head = u.state.selection.main.head;
+          if (u.docChanged) {
+            const dir = head < this.prevHead ? 'left' : 'right';
+            this.triggerRun(dir);
+            this.scheduleMeasure(false);
+          } else if (u.selectionSet || u.viewportChanged || u.geometryChanged || u.focusChanged) {
+            this.scheduleMeasure(u.viewportChanged || u.geometryChanged);
+          }
+          this.prevHead = head;
+        }
+
+        destroy() {
+          if (this.stopTimer) window.clearTimeout(this.stopTimer);
+          this.view.scrollDOM.removeEventListener('scroll', this.onScrollBound);
+          window.removeEventListener('resize', this.onResizeBound);
+          this.wrap.remove();
+          caretSyncHook = null;
+        }
+      }
+    );
+    ctx.registerEditorExtension(caretCompanionPlugin);
 
     const allThemes = () => [...BUILTIN_THEMES, ...(st.customThemes || [])];
     const currentSolidTheme = () => allThemes().find((t) => t.id === st.themeId) || BUILTIN_THEMES[0];
@@ -807,6 +1021,7 @@ const themesModule: QmxModule = {
       applySolidBackground();
 
       styleEl.textContent = [th.extraCss || '', st.customCss || ''].filter(Boolean).join('\n\n');
+      caretSyncHook?.();
       persist();
       ctx.emit('theme:change', { isDark: th.isDark, themeId: th.id });
     };
@@ -885,8 +1100,9 @@ const themesModule: QmxModule = {
         root.style.removeProperty('--qmx-pack-cursor-pointer');
       }
 
-      // Optional Non-Overlapping Corner Sticker
+      // Optional Non-Overlapping Corner Sticker & Caret Companion sync
       mountStickers(runtime);
+      caretSyncHook?.();
 
       styleEl.textContent = [runtime.cssText, st.customCss || ''].filter(Boolean).join('\n\n');
       persist();
@@ -952,10 +1168,11 @@ const themesModule: QmxModule = {
     // Initial boot: only loads active pack if user explicitly chose one (0 bytes for unselected packs!)
     void apply();
 
-    // Events for zero-intrusion prism sweep & empty-doc sticker visibility
+    // Events for zero-intrusion prism sweep, mode change & empty-doc sticker visibility
     ctx.on('doc:save', () => triggerPrismSweep());
     ctx.on('doc:change', () => syncEmptyStickerVisibility());
     ctx.on('doc:load', () => syncEmptyStickerVisibility());
+    ctx.on('mode:change', () => caretSyncHook?.());
 
     // Observe Focus Mode toggle via #app data-quiet / status button without touching core/focus code
     const appEl = document.getElementById('app');
@@ -1114,7 +1331,7 @@ const themesModule: QmxModule = {
       if (!st.pack.activePackId || !activeRuntime || activeRuntime.pack.manifest.id !== st.pack.activePackId) {
         return '';
       }
-      const { pack, variantKey, wallpaperSource, stickerSource, cursorSource } = activeRuntime;
+      const { pack, variantKey, wallpaperSource, stickerSource, cursorSource, caretSource } = activeRuntime;
       const manifest = pack.manifest;
       const darkV = manifest.variants.dark;
       const lightV = manifest.variants.light;
@@ -1140,6 +1357,12 @@ const themesModule: QmxModule = {
           : cursorSource === 'pack'
             ? '主题包内置指针'
             : '未配置（使用系统默认指针）';
+      const caretStatus =
+        caretSource === 'override'
+          ? '已挂载本地光标小人'
+          : caretSource === 'pack'
+            ? '主题包内置（停笔站立 · 打字奔跑）'
+            : '未配置（静默隐藏）';
 
       return `
         <div class="qmx-pack-controls" data-pack-controls>
@@ -1166,6 +1389,10 @@ const themesModule: QmxModule = {
             <label class="qmx-pack-toggle-row">
               <span>显示角落透明挂件（侧栏左下 / 空文档）</span>
               <input type="checkbox" data-pack-sticker ${st.pack.showSticker ? 'checked' : ''} />
+            </label>
+            <label class="qmx-pack-toggle-row">
+              <span>光标伴行像素小人（停笔站立 · 打字往前跑）</span>
+              <input type="checkbox" data-pack-caret ${st.pack.showCaretCompanion ? 'checked' : ''} />
             </label>
             <label class="qmx-pack-toggle-row">
               <span>启用定制鼠标指针（编辑正文保留文本光标）</span>
@@ -1205,6 +1432,16 @@ const themesModule: QmxModule = {
               <div class="qmx-row-gap">
                 <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-upload="cursor">选图</button>
                 ${cursorSource === 'override' ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-clear="cursor">清除</button>' : ''}
+              </div>
+            </div>
+            <div class="qmx-pack-asset-row">
+              <div class="qmx-pack-asset-info">
+                <strong>光标伴行小人（caret-idle.webp）</strong>
+                <small>${escapeHtml(caretStatus)}</small>
+              </div>
+              <div class="qmx-row-gap">
+                <button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-upload="caretIdle">选图</button>
+                ${caretSource === 'override' ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-asset-clear="caretIdle">清除</button>' : ''}
               </div>
             </div>
           </div>
@@ -1518,6 +1755,10 @@ const themesModule: QmxModule = {
         st.pack.showSticker = (e.target as HTMLInputElement).checked;
         applyFast();
       });
+      body.querySelector<HTMLInputElement>('[data-pack-caret]')?.addEventListener('change', (e) => {
+        st.pack.showCaretCompanion = (e.target as HTMLInputElement).checked;
+        applyFast();
+      });
       body.querySelector<HTMLInputElement>('[data-pack-cursor]')?.addEventListener('change', (e) => {
         st.pack.useCursor = (e.target as HTMLInputElement).checked;
         applyFast();
@@ -1549,7 +1790,9 @@ const themesModule: QmxModule = {
                   ? `已挂载${st.pack.variant === 'dark' ? '暗色' : '浅色'}版衬底壁纸：${f.name}`
                   : slot === 'sticker'
                     ? `已挂载角落挂件：${f.name}`
-                    : `已挂载定制指针：${f.name}`
+                    : slot === 'caretIdle'
+                      ? `已挂载光标伴行小人：${f.name}`
+                      : `已挂载定制指针：${f.name}`
               );
             } catch (err) {
               ctx.toast(`保存素材失败：${(err as Error).message}`);

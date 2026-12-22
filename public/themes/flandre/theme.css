@@ -159,3 +159,9 @@ html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-side-pane::-webkit-
 html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-drawer-body::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--qmx-accent) 48%, transparent);
 }
+
+/* Flandre 壁纸已内置左侧景深虚化：关闭背景层放大裁边，确保右侧水晶翼完整舒展不贴边 */
+html[data-qmx-theme-pack="flandre"]:not(.qmx-is-portal) .qmx-bg-layer::before {
+  inset: 0;
+  transform: none;
+}

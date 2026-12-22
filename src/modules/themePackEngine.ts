@@ -9,7 +9,7 @@
  * ========================================================================== */
 
 export type ThemeVariantKey = 'dark' | 'light';
-export type PackAssetSlot = 'wallpaper' | 'sticker' | 'cursor';
+export type PackAssetSlot = 'wallpaper' | 'sticker' | 'cursor' | 'caretIdle' | 'caretRun';
 
 export interface ThemePackBgSpec {
   /** Optional relative asset path inside the pack (e.g. "./wallpaper.webp") */
@@ -35,6 +35,11 @@ export interface ThemePackAssetsSpec {
   stickerPlacement?: 'sidebar' | 'empty' | 'both';
   cursor?: string | null;
   cursorHotspot?: [number, number];
+  /** Optional pixel/chibi companion standing behind the typing caret (runs when typing!) */
+  caretIdle?: string | null;
+  caretRun?: string | null;
+  caretRunFrames?: number;
+  caretSize?: number;
 }
 
 export interface ThemePackVariant {
@@ -116,6 +121,11 @@ export interface ResolvedPackRuntime {
   cursorUrl: string | null;
   cursorHotspot: [number, number];
   cursorSource: 'override' | 'pack' | 'none';
+  caretIdleUrl: string | null;
+  caretRunUrl: string | null;
+  caretRunFrames: number;
+  caretSize: number;
+  caretSource: 'override' | 'pack' | 'none';
   objectUrls: string[];
 }
 
@@ -548,13 +558,25 @@ function normalizeAssetsSpec(raw: unknown): ThemePackAssetsSpec | undefined {
   }
   const placement =
     a.stickerPlacement === 'empty' || a.stickerPlacement === 'both' ? a.stickerPlacement : 'sidebar';
+  const caretRunFrames =
+    typeof a.caretRunFrames === 'number' && Number.isFinite(a.caretRunFrames)
+      ? Math.max(1, Math.min(12, Math.round(a.caretRunFrames)))
+      : undefined;
+  const caretSize =
+    typeof a.caretSize === 'number' && Number.isFinite(a.caretSize)
+      ? Math.max(20, Math.min(48, Math.round(a.caretSize)))
+      : undefined;
   return {
     wallpaper: typeof a.wallpaper === 'string' && a.wallpaper.trim() ? a.wallpaper.trim() : null,
     sticker: typeof a.sticker === 'string' && a.sticker.trim() ? a.sticker.trim() : null,
     stickerAlt: typeof a.stickerAlt === 'string' ? a.stickerAlt.trim() : undefined,
     stickerPlacement: placement,
     cursor: typeof a.cursor === 'string' && a.cursor.trim() ? a.cursor.trim() : null,
-    cursorHotspot
+    cursorHotspot,
+    caretIdle: typeof a.caretIdle === 'string' && a.caretIdle.trim() ? a.caretIdle.trim() : null,
+    caretRun: typeof a.caretRun === 'string' && a.caretRun.trim() ? a.caretRun.trim() : null,
+    caretRunFrames,
+    caretSize
   };
 }
 
@@ -649,7 +671,9 @@ function findConventionalAsset(
       'sticker.webp',
       'sticker.png'
     ],
-    cursor: [`cursor-${variantKey}.png`, `cursor-${variantKey}.webp`, 'cursor.png', 'cursor.webp']
+    cursor: [`cursor-${variantKey}.png`, `cursor-${variantKey}.webp`, 'cursor.png', 'cursor.webp'],
+    caretIdle: ['caret-idle.webp', 'caret-idle.png', 'caret-idle.gif'],
+    caretRun: ['caret-run.webp', 'caret-run.png', 'caret-run.gif']
   };
   for (const name of candidatesBySlot[slot]) {
     if (name in storedAssets) return name;
@@ -744,10 +768,12 @@ export async function resolvePackRuntime(
     return { url: null, source: 'none' };
   };
 
-  const [wp, st, cur] = await Promise.all([
+  const [wp, st, cur, cIdle, cRun] = await Promise.all([
     resolveSlot('wallpaper'),
     resolveSlot('sticker'),
-    resolveSlot('cursor')
+    resolveSlot('cursor'),
+    resolveSlot('caretIdle'),
+    resolveSlot('caretRun')
   ]);
 
   const hotspot: [number, number] =
@@ -756,6 +782,8 @@ export async function resolvePackRuntime(
     variant.assets?.stickerAlt || pack.manifest.assets?.stickerAlt || `${pack.manifest.name} 角落装饰`;
   const stickerPlacement =
     variant.assets?.stickerPlacement || pack.manifest.assets?.stickerPlacement || 'sidebar';
+  const caretRunFrames = variant.assets?.caretRunFrames || pack.manifest.assets?.caretRunFrames || 4;
+  const caretSize = variant.assets?.caretSize || pack.manifest.assets?.caretSize || 32;
 
   return {
     pack,
@@ -771,6 +799,11 @@ export async function resolvePackRuntime(
     cursorUrl: cur.url,
     cursorHotspot: hotspot,
     cursorSource: cur.source,
+    caretIdleUrl: cIdle.url,
+    caretRunUrl: cIdle.source === 'override' && cRun.source !== 'override' ? null : cRun.url,
+    caretRunFrames,
+    caretSize,
+    caretSource: cIdle.source !== 'none' ? cIdle.source : cRun.source,
     objectUrls
   };
 }

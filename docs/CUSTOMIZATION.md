@@ -54,7 +54,9 @@ public/themes/<pack-id>/       # 或本地任意文件夹 / .zip 压缩包
 ├── theme.css                  # 可选：以 html[data-qmx-theme-pack="<id>"]:not(.qmx-is-portal) 为作用域
 ├── wallpaper.webp             # 可选：16:9 衬底壁纸（也可拆成 wallpaper-dark.webp / wallpaper-light.webp）
 ├── sticker.webp               # 可选：透明底角落挂件（仅挂载在侧栏左下角或空文档引导角）
-└── cursor.png                 # 可选：32×32 透明底定制指针（编辑区正文内始终保持文本光标）
+├── cursor.png                 # 可选：32×32 透明底定制指针（编辑区正文内始终保持文本光标）
+├── caret-idle.webp            # 可选：光标伴行像素小人静止帧（停笔时站在打字竖杠后）
+└── caret-run.webp             # 可选：光标伴行像素小人横向奔跑雪碧图（打字时向前奔跑，配合 caretRunFrames）
 ```
 
 > **优雅降级规则**：`wallpaper.webp`、`sticker.webp`、`cursor.png` 均为可选。未提供时自动回退为纯 CSS 氛围底色/纯色背景、静默隐藏贴纸 DOM、保留系统默认指针，无报错、无破图、无空 `src=""`。
