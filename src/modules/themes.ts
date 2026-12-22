@@ -282,7 +282,7 @@ html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-clear="1"]:not
   box-shadow: none !important;
 }
 
-/* Scarlet Devil Mansion Mouse-Click Wine/Crimson Splash Layer (zero overhead when idle) */
+/* Theme Pack v2.5 Mouse-Click Particle Layer (wine / sparkle / petal / ink; zero overhead when idle) */
 .qmx-click-splash-host {
   position: fixed;
   inset: 0;
@@ -303,7 +303,7 @@ html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-clear="1"]:not
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--splash-ring, #D6384B);
+  border: 1.5px solid var(--splash-ring, var(--qmx-accent));
   box-sizing: border-box;
   will-change: transform, opacity;
 }
@@ -313,7 +313,20 @@ html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-clear="1"]:not
   top: 0;
   border-radius: 50% 50% 50% 15%;
   will-change: transform, opacity;
-  box-shadow: 0 1px 4px rgba(115, 10, 26, 0.35);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.24);
+}
+.qmx-splash-drop.is-sparkle {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
+  box-shadow: none;
+}
+.qmx-splash-drop.is-petal {
+  border-radius: 68% 32% 68% 32%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+.qmx-splash-drop.is-ink {
+  border-radius: 50%;
+  box-shadow: none;
 }
 
 /* Optional Custom Cursor (strictly keeps I-beam text caret inside editor & inputs!) */
@@ -681,10 +694,10 @@ const themesModule: QmxModule = {
   manifest: {
     id: 'themes',
     name: '主题、背景与字体',
-    version: '2.0.0',
+    version: '2.5.0',
     author: 'Qmarkdownx Core',
     description:
-      '支持 Theme Pack v2 扩展角色主题包（目录 / .zip 离线导入、明暗双态、可选壁纸/贴纸/指针平滑降级），保留 4 套纯色主题、背景叠色与开源字体。',
+      '内置 Theme Pack v2.5 声明式主题框架（JSON 驱动双态配色、语义高亮、4 套条框纹理预设、4 套点击粒子与像素伴行小人，支持文件夹/.zip 离线导入与零核心入侵卸载）。',
     category: 'appearance',
     weightHint: '零依赖 · 主题包按需懒加载'
   },
@@ -757,7 +770,9 @@ const themesModule: QmxModule = {
       burst.style.left = `${clientX}px`;
       burst.style.top = `${clientY}px`;
 
-      // 1. Subtle crimson wine ripple ring
+      const style = spec.style || 'wine';
+
+      // 1. Primary ripple ring
       const ring = document.createElement('span');
       ring.className = 'qmx-splash-ring';
       ring.style.setProperty('--splash-ring', palette[0]);
@@ -765,53 +780,63 @@ const themesModule: QmxModule = {
       if (typeof ring.animate === 'function') {
         ring.animate(
           [
-            { transform: 'scale(0.35)', opacity: 0.72 },
-            { transform: 'scale(2.15)', opacity: 0 }
+            { transform: 'scale(0.35)', opacity: style === 'ink' ? 0.56 : 0.72 },
+            { transform: style === 'ink' ? 'scale(2.55)' : 'scale(2.15)', opacity: 0 }
           ],
-          { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+          { duration: style === 'ink' ? 520 : 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
         );
       }
 
-      // 2. 9 organic wine/crimson droplets bursting radially with delicate gravity settle
-      const dropCount = 9;
+      // 2. Preset-driven radial particles (wine / sparkle / petal / ink)
+      const dropCount = style === 'petal' ? 7 : style === 'sparkle' ? 8 : 9;
       for (let i = 0; i < dropCount; i++) {
         const drop = document.createElement('span');
-        drop.className = 'qmx-splash-drop';
+        drop.className = `qmx-splash-drop${style !== 'wine' ? ` is-${style}` : ''}`;
         const angle = (Math.PI * 2 * i) / dropCount + (Math.random() - 0.5) * 0.55;
-        const dist = 16 + Math.random() * 28;
+        const dist = (style === 'petal' ? 18 : 16) + Math.random() * 28;
         const dx = Math.cos(angle) * dist;
         const dy = Math.sin(angle) * dist;
-        const gravityDrop = 8 + Math.random() * 14;
-        const size = i % 3 === 0 ? 5.8 + Math.random() * 1.8 : 3.0 + Math.random() * 2.4;
+        const gravityDrop = style === 'sparkle' ? 0 : style === 'petal' ? 18 + Math.random() * 16 : 8 + Math.random() * 14;
+        const size =
+          style === 'sparkle'
+            ? 5.5 + Math.random() * 3.5
+            : style === 'petal'
+              ? 6.2 + Math.random() * 2.8
+              : i % 3 === 0
+                ? 5.8 + Math.random() * 1.8
+                : 3.0 + Math.random() * 2.4;
         const color = palette[i % palette.length];
-        const rotDeg = (angle * 180) / Math.PI + 135;
+        const rotDeg = style === 'sparkle' ? Math.round(Math.random() * 45) : (angle * 180) / Math.PI + 135;
 
         drop.style.width = `${size.toFixed(1)}px`;
-        drop.style.height = `${(size * 1.18).toFixed(1)}px`;
+        drop.style.height = `${(size * (style === 'petal' ? 0.62 : style === 'sparkle' ? 1 : 1.18)).toFixed(1)}px`;
         drop.style.marginLeft = `${(-size / 2).toFixed(1)}px`;
         drop.style.marginTop = `${(-size / 2).toFixed(1)}px`;
         drop.style.background =
-          spec.style === 'wine'
+          style === 'wine'
             ? `radial-gradient(circle at 32% 30%, color-mix(in srgb, ${color} 68%, #fff), ${color} 72%)`
             : color;
         burst.appendChild(drop);
 
         if (typeof drop.animate === 'function') {
+          const midRot = style === 'petal' ? rotDeg + 38 : style === 'sparkle' ? rotDeg + 45 : rotDeg;
+          const endRot = style === 'petal' ? rotDeg + 95 : style === 'sparkle' ? rotDeg + 90 : rotDeg + 12;
+          const swayX = style === 'petal' ? (i % 2 === 0 ? 10 : -10) : 0;
           drop.animate(
             [
               { transform: `translate3d(0, 0, 0) rotate(${rotDeg}deg) scale(0.45)`, opacity: 0.94 },
               {
-                transform: `translate3d(${(dx * 0.82).toFixed(1)}px, ${(dy * 0.82).toFixed(1)}px, 0) rotate(${rotDeg}deg) scale(1.05)`,
+                transform: `translate3d(${(dx * 0.82).toFixed(1)}px, ${(dy * 0.82).toFixed(1)}px, 0) rotate(${midRot}deg) scale(1.05)`,
                 opacity: 0.88,
                 offset: 0.45
               },
               {
-                transform: `translate3d(${dx.toFixed(1)}px, ${(dy + gravityDrop).toFixed(1)}px, 0) rotate(${rotDeg + 12}deg) scale(0.28)`,
+                transform: `translate3d(${(dx + swayX).toFixed(1)}px, ${(dy + gravityDrop).toFixed(1)}px, 0) rotate(${endRot}deg) scale(${style === 'petal' ? '0.68' : '0.28'})`,
                 opacity: 0
               }
             ],
             {
-              duration: 420 + Math.round(Math.random() * 140),
+              duration: (style === 'petal' ? 540 : 420) + Math.round(Math.random() * 140),
               easing: 'cubic-bezier(0.18, 0.88, 0.32, 1)',
               fill: 'forwards'
             }
@@ -820,7 +845,7 @@ const themesModule: QmxModule = {
       }
 
       splashHostEl.appendChild(burst);
-      window.setTimeout(() => burst.remove(), 620);
+      window.setTimeout(() => burst.remove(), style === 'petal' ? 760 : 620);
     };
 
     const onPointerDownSplash = (e: PointerEvent) => {
@@ -1186,6 +1211,7 @@ const themesModule: QmxModule = {
       root.removeAttribute('data-qmx-theme-variant');
       root.removeAttribute('data-qmx-pack-effects');
       root.removeAttribute('data-qmx-pack-ornaments');
+      root.removeAttribute('data-qmx-ornament-preset');
       root.removeAttribute('data-qmx-pack-cursor');
       root.removeAttribute('data-qmx-prism-sweep');
       root.style.removeProperty('--qmx-pack-cursor');
@@ -1217,6 +1243,7 @@ const themesModule: QmxModule = {
       root.setAttribute('data-qmx-dark', variant.isDark ? '1' : '0');
       root.setAttribute('data-qmx-pack-effects', st.pack.enableEffects ? '1' : '0');
       root.setAttribute('data-qmx-pack-ornaments', st.pack.showOrnaments ? '1' : '0');
+      root.setAttribute('data-qmx-ornament-preset', runtime.ornamentPreset);
 
       applyTokens(variant.tokens);
       applyTypography(variant.fontBody, variant.fontHeading);
@@ -1293,7 +1320,7 @@ const themesModule: QmxModule = {
       mountStickers(runtime);
       caretSyncHook?.();
 
-      styleEl.textContent = [runtime.cssText, st.customCss || ''].filter(Boolean).join('\n\n');
+      styleEl.textContent = [runtime.compiledCss, runtime.cssText, st.customCss || ''].filter(Boolean).join('\n\n');
       persist();
       ctx.emit('theme:change', { isDark: variant.isDark, themeId: `${pack.manifest.id}:${variantKey}` });
     };
@@ -1520,11 +1547,17 @@ const themesModule: QmxModule = {
       if (!st.pack.activePackId || !activeRuntime || activeRuntime.pack.manifest.id !== st.pack.activePackId) {
         return '';
       }
-      const { pack, variantKey, wallpaperSource, stickerSource, cursorSource, caretSource } = activeRuntime;
+      const { pack, variantKey, wallpaperSource, stickerSource, cursorSource, caretSource, uiLabels } = activeRuntime;
       const manifest = pack.manifest;
       const darkV = manifest.variants.dark;
       const lightV = manifest.variants.light;
       const hasBothVariants = Boolean(darkV && lightV);
+      const lblEffects = uiLabels.effectsToggle || '顶部流光细边与保存动效';
+      const lblOrnaments = uiLabels.ornamentsToggle || '条框暗纹与角落细饰';
+      const lblSplash = uiLabels.clickSplashToggle || '鼠标点击粒子特效';
+      const lblSticker = uiLabels.stickerToggle || '显示角落透明挂件（侧栏左下 / 空文档）';
+      const lblCaret = uiLabels.caretToggle || '光标伴行像素小人（停笔站立 · 打字往前跑）';
+      const lblCursor = uiLabels.cursorToggle || '启用定制鼠标指针（编辑正文保留文本光标）';
 
       const wpStatus =
         wallpaperSource === 'override'
@@ -1578,28 +1611,40 @@ const themesModule: QmxModule = {
               </div>
               <input type="range" class="qmx-range" data-rpcard-top min="0" max="1" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
             </div>
+            ${
+              activeRuntime.hasTopBarEffect
+                ? `<label class="qmx-pack-toggle-row">
+                    <span>${escapeHtml(lblEffects)}</span>
+                    <input type="checkbox" data-pack-effects ${st.pack.enableEffects ? 'checked' : ''} />
+                  </label>`
+                : ''
+            }
+            ${
+              activeRuntime.hasOrnaments
+                ? `<label class="qmx-pack-toggle-row">
+                    <span>${escapeHtml(lblOrnaments)}</span>
+                    <input type="checkbox" data-pack-ornaments ${st.pack.showOrnaments ? 'checked' : ''} />
+                  </label>`
+                : ''
+            }
+            ${
+              activeRuntime.clickSplash
+                ? `<label class="qmx-pack-toggle-row">
+                    <span>${escapeHtml(lblSplash)}</span>
+                    <input type="checkbox" data-pack-splash ${st.pack.enableClickSplash ? 'checked' : ''} />
+                  </label>`
+                : ''
+            }
             <label class="qmx-pack-toggle-row">
-              <span>顶部棱镜细边与保存流光</span>
-              <input type="checkbox" data-pack-effects ${st.pack.enableEffects ? 'checked' : ''} />
-            </label>
-            <label class="qmx-pack-toggle-row">
-              <span>条框暗纹与维多利亚角花细饰</span>
-              <input type="checkbox" data-pack-ornaments ${st.pack.showOrnaments ? 'checked' : ''} />
-            </label>
-            <label class="qmx-pack-toggle-row">
-              <span>点击绯红酒滴四溅特效</span>
-              <input type="checkbox" data-pack-splash ${st.pack.enableClickSplash ? 'checked' : ''} />
-            </label>
-            <label class="qmx-pack-toggle-row">
-              <span>显示角落透明挂件（侧栏左下 / 空文档）</span>
+              <span>${escapeHtml(lblSticker)}</span>
               <input type="checkbox" data-pack-sticker ${st.pack.showSticker ? 'checked' : ''} />
             </label>
             <label class="qmx-pack-toggle-row">
-              <span>光标伴行像素小人（停笔站立 · 打字往前跑）</span>
+              <span>${escapeHtml(lblCaret)}</span>
               <input type="checkbox" data-pack-caret ${st.pack.showCaretCompanion ? 'checked' : ''} />
             </label>
             <label class="qmx-pack-toggle-row">
-              <span>启用定制鼠标指针（编辑正文保留文本光标）</span>
+              <span>${escapeHtml(lblCursor)}</span>
               <input type="checkbox" data-pack-cursor ${st.pack.useCursor ? 'checked' : ''} />
             </label>
           </div>
@@ -1655,7 +1700,11 @@ const themesModule: QmxModule = {
             ${
               pack.source === 'imported'
                 ? '<button type="button" class="qmx-btn qmx-btn-outline qmx-btn-sm" data-pack-delete style="color:#c44536;">移除此导入包</button>'
-                : '<span style="font-size:11px;color:var(--qmx-ink-faint);">按需懒加载 · 零核心入侵</span>'
+                : `<span style="font-size:11px;color:var(--qmx-ink-faint);">${
+                    activeRuntime.ornamentPreset !== 'none'
+                      ? `细饰预设：${escapeHtml(activeRuntime.ornamentPreset)} · 零核心入侵`
+                      : '按需懒加载 · 零核心入侵'
+                  }</span>`
             }
           </div>
         </div>
@@ -2406,6 +2455,7 @@ const themesModule: QmxModule = {
       root.removeAttribute('data-qmx-theme-variant');
       root.removeAttribute('data-qmx-pack-effects');
       root.removeAttribute('data-qmx-pack-ornaments');
+      root.removeAttribute('data-qmx-ornament-preset');
       root.removeAttribute('data-qmx-pack-cursor');
       root.removeAttribute('data-qmx-prism-sweep');
 

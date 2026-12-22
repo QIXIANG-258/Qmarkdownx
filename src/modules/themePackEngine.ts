@@ -8,25 +8,31 @@
  * 5. 内置零依赖纯前端 ZIP 解压（STORE + 原生 DecompressionStream DEFLATE）
  * ========================================================================== */
 
+import { compilePackDeclarativeCss } from './themePackCompiler';
+
 export type ThemeVariantKey = 'dark' | 'light';
 export type PackAssetSlot = 'wallpaper' | 'sticker' | 'cursor' | 'caretIdle' | 'caretRun';
+export type ThemeOrnamentPreset = 'none' | 'gothic-victorian' | 'minimal-frame' | 'cyber-hud' | 'washi-ink';
+export type ClickSplashStyle = 'wine' | 'sparkle' | 'petal' | 'ink';
 
 export interface ThemePackBgSpec {
   /** Optional relative asset path inside the pack (e.g. "./wallpaper.webp") */
   wallpaper?: string | null;
   /** Pure-CSS background-image fallback when no wallpaper image is present */
   fallbackImage?: string;
-  /** Mask opacity (0.12 - 0.96). Recommended: dark >= 0.82, light >= 0.86 */
+  /** Mask opacity (0 - 1). */
   wash?: number;
   /** Background blur in px */
   blur?: number;
   fit?: 'cover' | 'contain' | 'tile';
   /** CSS background-position, e.g. "right center" for right-biased illustration */
   position?: string;
+  /** Disable default 1.03 scale edge-bleed when wallpaper edges are already composed cleanly */
+  noCrop?: boolean;
   paperCard?: boolean;
   /** Optional translucent paper card base color (e.g. "#1B1316" or "rgba(27, 19, 22, 0.84)") */
   paperBg?: string;
-  /** Optional default writing paper card opacity (0.20 - 0.98) */
+  /** Optional default writing paper card opacity (0 - 1) */
   paperOpacity?: number;
   /** Optional frosted-glass backdrop blur in px for paper card (0 - 20) */
   paperBlur?: number;
@@ -34,8 +40,60 @@ export interface ThemePackBgSpec {
 
 export interface ThemePackClickSplashSpec {
   enabled?: boolean;
-  style?: 'wine' | 'sparkle';
+  style?: ClickSplashStyle;
   colors?: string[];
+}
+
+export interface ThemePackTopBarSpec {
+  enabled?: boolean;
+  colors?: string[];
+  height?: number;
+  opacity?: number;
+  sweepOnSave?: boolean;
+}
+
+export interface ThemePackEffectsSpec {
+  topBar?: ThemePackTopBarSpec | null;
+}
+
+export interface ThemePackMarkdownSpec {
+  heading?: string;
+  headingBorder?: string;
+  codeText?: string;
+  codeBorder?: string;
+  link?: string;
+  linkUnderline?: string;
+  quote?: string;
+  quoteBg?: string;
+  checked?: string;
+  checkedInk?: string;
+  ghost?: string;
+}
+
+export interface ThemePackOrnamentsSpec {
+  preset: ThemeOrnamentPreset;
+  primary?: string;
+  secondary?: string;
+  jewels?: string[];
+  patternOpacity?: number;
+  grainOpacity?: number;
+  sidebarPattern?: boolean;
+  sidebarDivider?: boolean;
+  paperCorners?: boolean;
+  paperGrain?: boolean;
+  barHairline?: boolean;
+  modePill?: boolean;
+  statusSeparators?: boolean;
+  proseEchoes?: boolean;
+}
+
+export interface ThemePackUiLabels {
+  effectsToggle?: string;
+  ornamentsToggle?: string;
+  clickSplashToggle?: string;
+  stickerToggle?: string;
+  caretToggle?: string;
+  cursorToggle?: string;
 }
 
 export interface ThemePackAssetsSpec {
@@ -62,6 +120,12 @@ export interface ThemePackVariant {
   fontHeading?: string;
   /** Maps to --qmx-* tokens (camelCase keys like bg, bgSurface, ink) or raw "--*" custom CSS vars */
   tokens: Record<string, string>;
+  /** Declarative Markdown semantic highlight colors (CM6 Live + Reader prose) */
+  markdown?: ThemePackMarkdownSpec;
+  /** Declarative surface ornaments & textures preset + palette */
+  ornaments?: ThemePackOrnamentsSpec;
+  /** Optional variant-level top accent bar / sweep override */
+  effects?: ThemePackEffectsSpec;
   bg?: ThemePackBgSpec;
   assets?: ThemePackAssetsSpec;
 }
@@ -77,6 +141,12 @@ export interface ThemePackManifestV2 {
   defaultVariant: ThemeVariantKey;
   previewSwatches?: string[];
   css?: string | null;
+  /** Pack-level default decorative effects (can be overridden per variant) */
+  effects?: ThemePackEffectsSpec;
+  /** Pack-level default surface ornaments (can be overridden per variant) */
+  ornaments?: ThemePackOrnamentsSpec;
+  /** Optional custom UI toggle labels in the Theme Customizer drawer */
+  uiLabels?: ThemePackUiLabels;
   assets?: ThemePackAssetsSpec;
   variants: Partial<Record<ThemeVariantKey, ThemePackVariant>>;
 }
@@ -123,7 +193,14 @@ export interface ResolvedPackRuntime {
   pack: LoadedThemePack;
   variantKey: ThemeVariantKey;
   variant: ThemePackVariant;
+  /** Declarative CSS compiled from theme.json (markdown + effects + ornaments) */
+  compiledCss: string;
+  /** Pack author's optional custom theme.css (after relative URL rewriting) */
   cssText: string;
+  hasTopBarEffect: boolean;
+  hasOrnaments: boolean;
+  ornamentPreset: ThemeOrnamentPreset;
+  uiLabels: ThemePackUiLabels;
   wallpaperUrl: string | null;
   wallpaperSource: 'override' | 'pack' | 'none';
   stickerUrl: string | null;
@@ -473,6 +550,9 @@ export function parseThemePackManifest(raw: unknown, fallbackId?: string): Theme
       fontBody: typeof vObj.fontBody === 'string' ? vObj.fontBody : undefined,
       fontHeading: typeof vObj.fontHeading === 'string' ? vObj.fontHeading : undefined,
       tokens,
+      markdown: normalizeMarkdownSpec(vObj.markdown),
+      ornaments: normalizeOrnamentsSpec(vObj.ornaments),
+      effects: normalizeEffectsSpec(vObj.effects),
       bg: normalizeBgSpec(vObj.bg),
       assets: normalizeAssetsSpec(vObj.assets)
     };
@@ -506,6 +586,9 @@ export function parseThemePackManifest(raw: unknown, fallbackId?: string): Theme
     defaultVariant,
     previewSwatches,
     css: typeof obj.css === 'string' ? obj.css : null,
+    effects: normalizeEffectsSpec(obj.effects),
+    ornaments: normalizeOrnamentsSpec(obj.ornaments),
+    uiLabels: normalizeUiLabels(obj.uiLabels),
     assets: normalizeAssetsSpec(obj.assets),
     variants
   };
@@ -552,6 +635,7 @@ function normalizeBgSpec(raw: unknown): ThemePackBgSpec | undefined {
     blur: typeof b.blur === 'number' && Number.isFinite(b.blur) ? Math.min(24, Math.max(0, b.blur)) : undefined,
     fit,
     position: typeof b.position === 'string' && b.position.trim() ? b.position.trim() : undefined,
+    noCrop: typeof b.noCrop === 'boolean' ? b.noCrop : undefined,
     paperCard: typeof b.paperCard === 'boolean' ? b.paperCard : undefined,
     paperBg: typeof b.paperBg === 'string' && b.paperBg.trim() ? b.paperBg.trim() : undefined,
     paperOpacity:
@@ -563,6 +647,97 @@ function normalizeBgSpec(raw: unknown): ThemePackBgSpec | undefined {
         ? Math.min(20, Math.max(0, b.paperBlur))
         : undefined
   };
+}
+
+function normalizeMarkdownSpec(raw: unknown): ThemePackMarkdownSpec | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const m = raw as Record<string, unknown>;
+  const pick = (k: string) => (typeof m[k] === 'string' && m[k].trim() ? m[k].trim() : undefined);
+  const out: ThemePackMarkdownSpec = {
+    heading: pick('heading'),
+    headingBorder: pick('headingBorder'),
+    codeText: pick('codeText'),
+    codeBorder: pick('codeBorder'),
+    link: pick('link'),
+    linkUnderline: pick('linkUnderline'),
+    quote: pick('quote'),
+    quoteBg: pick('quoteBg'),
+    checked: pick('checked'),
+    checkedInk: pick('checkedInk'),
+    ghost: pick('ghost')
+  };
+  return Object.values(out).some(Boolean) ? out : undefined;
+}
+
+const VALID_ORNAMENT_PRESETS = new Set<ThemeOrnamentPreset>([
+  'none',
+  'gothic-victorian',
+  'minimal-frame',
+  'cyber-hud',
+  'washi-ink'
+]);
+
+function normalizeOrnamentsSpec(raw: unknown): ThemePackOrnamentsSpec | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const o = raw as Record<string, unknown>;
+  const rawPreset = typeof o.preset === 'string' ? (o.preset.trim() as ThemeOrnamentPreset) : 'none';
+  const preset: ThemeOrnamentPreset = VALID_ORNAMENT_PRESETS.has(rawPreset) ? rawPreset : 'none';
+  const clamp = (v: unknown, min: number, max: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : undefined;
+  const boolOrUndef = (v: unknown) => (typeof v === 'boolean' ? v : undefined);
+  return {
+    preset,
+    primary: typeof o.primary === 'string' && o.primary.trim() ? o.primary.trim() : undefined,
+    secondary: typeof o.secondary === 'string' && o.secondary.trim() ? o.secondary.trim() : undefined,
+    jewels: Array.isArray(o.jewels) ? o.jewels.map(String).filter(Boolean).slice(0, 3) : undefined,
+    patternOpacity: clamp(o.patternOpacity, 0, 0.14),
+    grainOpacity: clamp(o.grainOpacity, 0, 0.08),
+    sidebarPattern: boolOrUndef(o.sidebarPattern),
+    sidebarDivider: boolOrUndef(o.sidebarDivider),
+    paperCorners: boolOrUndef(o.paperCorners),
+    paperGrain: boolOrUndef(o.paperGrain),
+    barHairline: boolOrUndef(o.barHairline),
+    modePill: boolOrUndef(o.modePill),
+    statusSeparators: boolOrUndef(o.statusSeparators),
+    proseEchoes: boolOrUndef(o.proseEchoes)
+  };
+}
+
+function normalizeEffectsSpec(raw: unknown): ThemePackEffectsSpec | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const e = raw as Record<string, unknown>;
+  if (!e.topBar || typeof e.topBar !== 'object') return undefined;
+  const tb = e.topBar as Record<string, unknown>;
+  return {
+    topBar: {
+      enabled: tb.enabled !== false,
+      colors: Array.isArray(tb.colors) ? tb.colors.map(String).filter(Boolean).slice(0, 10) : undefined,
+      height:
+        typeof tb.height === 'number' && Number.isFinite(tb.height)
+          ? Math.max(1, Math.min(4, Math.round(tb.height)))
+          : undefined,
+      opacity:
+        typeof tb.opacity === 'number' && Number.isFinite(tb.opacity)
+          ? Math.max(0.1, Math.min(1, tb.opacity))
+          : undefined,
+      sweepOnSave: tb.sweepOnSave !== false
+    }
+  };
+}
+
+function normalizeUiLabels(raw: unknown): ThemePackUiLabels | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const u = raw as Record<string, unknown>;
+  const pick = (k: string) => (typeof u[k] === 'string' && u[k].trim() ? u[k].trim().slice(0, 48) : undefined);
+  const out: ThemePackUiLabels = {
+    effectsToggle: pick('effectsToggle'),
+    ornamentsToggle: pick('ornamentsToggle'),
+    clickSplashToggle: pick('clickSplashToggle'),
+    stickerToggle: pick('stickerToggle'),
+    caretToggle: pick('caretToggle'),
+    cursorToggle: pick('cursorToggle')
+  };
+  return Object.values(out).some(Boolean) ? out : undefined;
 }
 
 function normalizeAssetsSpec(raw: unknown): ThemePackAssetsSpec | undefined {
@@ -590,9 +765,11 @@ function normalizeAssetsSpec(raw: unknown): ThemePackAssetsSpec | undefined {
   let clickSplash: ThemePackClickSplashSpec | null | undefined;
   if (a.clickSplash && typeof a.clickSplash === 'object') {
     const cs = a.clickSplash as Record<string, unknown>;
+    const style: ClickSplashStyle =
+      cs.style === 'sparkle' || cs.style === 'petal' || cs.style === 'ink' ? cs.style : 'wine';
     clickSplash = {
       enabled: cs.enabled !== false,
-      style: cs.style === 'sparkle' ? 'sparkle' : 'wine',
+      style,
       colors: Array.isArray(cs.colors) ? cs.colors.map(String).filter(Boolean).slice(0, 8) : undefined
     };
   }
@@ -821,11 +998,55 @@ export async function resolvePackRuntime(
   const caretSize = variant.assets?.caretSize || pack.manifest.assets?.caretSize || 32;
   const clickSplash = variant.assets?.clickSplash ?? pack.manifest.assets?.clickSplash ?? null;
 
+  const mergedEffects: ThemePackEffectsSpec | undefined =
+    variant.effects?.topBar || pack.manifest.effects?.topBar
+      ? {
+          topBar: {
+            ...(pack.manifest.effects?.topBar || {}),
+            ...(variant.effects?.topBar || {})
+          }
+        }
+      : undefined;
+
+  const mergedOrnaments: ThemePackOrnamentsSpec | undefined =
+    variant.ornaments || pack.manifest.ornaments
+      ? {
+          ...(pack.manifest.ornaments || { preset: 'none' }),
+          ...(variant.ornaments || {})
+        }
+      : undefined;
+
+  const compiledCss = compilePackDeclarativeCss({
+    packId: pack.manifest.id,
+    variantKey,
+    variant,
+    effects: mergedEffects,
+    ornaments: mergedOrnaments,
+    markdown: variant.markdown
+  });
+
+  const rewrittenCss = rewritePackCssUrls(pack.cssText, pack, objectUrls);
+  const ornamentPreset: ThemeOrnamentPreset = mergedOrnaments?.preset || 'none';
+  const hasTopBarEffect = Boolean(
+    (mergedEffects?.topBar &&
+      mergedEffects.topBar.enabled !== false &&
+      (mergedEffects.topBar.colors?.length || 0) >= 2) ||
+      rewrittenCss.includes('data-qmx-pack-effects')
+  );
+  const hasOrnaments = Boolean(
+    ornamentPreset !== 'none' || rewrittenCss.includes('data-qmx-pack-ornaments')
+  );
+
   return {
     pack,
     variantKey,
     variant,
-    cssText: rewritePackCssUrls(pack.cssText, pack, objectUrls),
+    compiledCss,
+    cssText: rewrittenCss,
+    hasTopBarEffect,
+    hasOrnaments,
+    ornamentPreset,
+    uiLabels: pack.manifest.uiLabels || {},
     wallpaperUrl: wp.url,
     wallpaperSource: wp.source,
     stickerUrl: st.url,

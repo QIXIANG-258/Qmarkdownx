@@ -42,9 +42,11 @@ Qmarkdownx 的一切视觉样式、排版参数、模板片段和命令入口均
 
 ---
 
-## 2. 扩展角色主题包规范（Theme Pack v2）
+## 2. 扩展角色主题包规范（Theme Pack v2.5 声明式框架）
 
-从 `themes` 模块 v2.0 起，Qmarkdownx 支持零侵入的**目录 / `.zip` 角色主题包**（兼容旧版单文件 `.json`），不改编辑器核心组件与工具栏 SVG 图标，未选中的内置包 0 KB 网络加载。
+从 `themes` 模块 v2.5 起，Qmarkdownx 内置完整的**声明式主题自定义框架**（支持本地文件夹 / `.zip` / 单文件 `.json` 导入），**无需手写 CSS** 即可在 `theme.json` 中一站式配置明暗双态色板、Markdown 语义高亮、**4 套内置条框纹理预设**（`gothic-victorian` / `minimal-frame` / `cyber-hud` / `washi-ink`）、顶部流光细边、**4 套点击粒子特效**（`wine` / `sparkle` / `petal` / `ink`）以及光标伴行像素小人；未选中的内置包 0 KB 网络加载。
+
+> **完整字段 Schema、内置预设对照表、壁纸与像素雪碧图制作手册及零 CSS 起步模板**，请参阅专题文档：[docs/THEME_FRAMEWORK.md](./THEME_FRAMEWORK.md)。
 
 ### 2.1 标准目录结构
 
