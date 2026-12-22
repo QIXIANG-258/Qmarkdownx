@@ -18,7 +18,12 @@
     "caretIdle": "./caret-idle.webp",
     "caretRun": "./caret-run.webp",
     "caretRunFrames": 8,
-    "caretSize": 32
+    "caretSize": 32,
+    "clickSplash": {
+      "enabled": true,
+      "style": "wine",
+      "colors": ["#D6384B", "#9E1428", "#F2526B", "#730A1A", "#E8B858"]
+    }
   },
   "variants": {
     "dark": {
@@ -115,6 +120,13 @@
         "paperBg": "#FAF4EE",
         "paperOpacity": 0.62,
         "paperBlur": 4
+      },
+      "assets": {
+        "clickSplash": {
+          "enabled": true,
+          "style": "wine",
+          "colors": ["#B8293D", "#8C1426", "#D6384B", "#5E0B18", "#B87A24"]
+        }
       }
     }
   }

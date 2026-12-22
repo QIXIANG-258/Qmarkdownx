@@ -32,6 +32,12 @@ export interface ThemePackBgSpec {
   paperBlur?: number;
 }
 
+export interface ThemePackClickSplashSpec {
+  enabled?: boolean;
+  style?: 'wine' | 'sparkle';
+  colors?: string[];
+}
+
 export interface ThemePackAssetsSpec {
   wallpaper?: string | null;
   sticker?: string | null;
@@ -44,6 +50,8 @@ export interface ThemePackAssetsSpec {
   caretRun?: string | null;
   caretRunFrames?: number;
   caretSize?: number;
+  /** Optional mouse-click splash particle effect (e.g. Scarlet Mansion red-wine droplets) */
+  clickSplash?: ThemePackClickSplashSpec | null;
 }
 
 export interface ThemePackVariant {
@@ -130,6 +138,7 @@ export interface ResolvedPackRuntime {
   caretRunFrames: number;
   caretSize: number;
   caretSource: 'override' | 'pack' | 'none';
+  clickSplash: ThemePackClickSplashSpec | null;
   objectUrls: string[];
 }
 
@@ -539,7 +548,7 @@ function normalizeBgSpec(raw: unknown): ThemePackBgSpec | undefined {
   return {
     wallpaper: typeof b.wallpaper === 'string' && b.wallpaper.trim() ? b.wallpaper.trim() : null,
     fallbackImage: typeof b.fallbackImage === 'string' ? b.fallbackImage.trim() : undefined,
-    wash: typeof b.wash === 'number' && Number.isFinite(b.wash) ? Math.min(0.96, Math.max(0.12, b.wash)) : undefined,
+    wash: typeof b.wash === 'number' && Number.isFinite(b.wash) ? Math.min(1, Math.max(0, b.wash)) : undefined,
     blur: typeof b.blur === 'number' && Number.isFinite(b.blur) ? Math.min(24, Math.max(0, b.blur)) : undefined,
     fit,
     position: typeof b.position === 'string' && b.position.trim() ? b.position.trim() : undefined,
@@ -547,7 +556,7 @@ function normalizeBgSpec(raw: unknown): ThemePackBgSpec | undefined {
     paperBg: typeof b.paperBg === 'string' && b.paperBg.trim() ? b.paperBg.trim() : undefined,
     paperOpacity:
       typeof b.paperOpacity === 'number' && Number.isFinite(b.paperOpacity)
-        ? Math.min(0.98, Math.max(0.15, b.paperOpacity))
+        ? Math.min(1, Math.max(0, b.paperOpacity))
         : undefined,
     paperBlur:
       typeof b.paperBlur === 'number' && Number.isFinite(b.paperBlur)
@@ -578,6 +587,15 @@ function normalizeAssetsSpec(raw: unknown): ThemePackAssetsSpec | undefined {
     typeof a.caretSize === 'number' && Number.isFinite(a.caretSize)
       ? Math.max(20, Math.min(48, Math.round(a.caretSize)))
       : undefined;
+  let clickSplash: ThemePackClickSplashSpec | null | undefined;
+  if (a.clickSplash && typeof a.clickSplash === 'object') {
+    const cs = a.clickSplash as Record<string, unknown>;
+    clickSplash = {
+      enabled: cs.enabled !== false,
+      style: cs.style === 'sparkle' ? 'sparkle' : 'wine',
+      colors: Array.isArray(cs.colors) ? cs.colors.map(String).filter(Boolean).slice(0, 8) : undefined
+    };
+  }
   return {
     wallpaper: typeof a.wallpaper === 'string' && a.wallpaper.trim() ? a.wallpaper.trim() : null,
     sticker: typeof a.sticker === 'string' && a.sticker.trim() ? a.sticker.trim() : null,
@@ -588,7 +606,8 @@ function normalizeAssetsSpec(raw: unknown): ThemePackAssetsSpec | undefined {
     caretIdle: typeof a.caretIdle === 'string' && a.caretIdle.trim() ? a.caretIdle.trim() : null,
     caretRun: typeof a.caretRun === 'string' && a.caretRun.trim() ? a.caretRun.trim() : null,
     caretRunFrames,
-    caretSize
+    caretSize,
+    clickSplash
   };
 }
 
@@ -796,6 +815,7 @@ export async function resolvePackRuntime(
     variant.assets?.stickerPlacement || pack.manifest.assets?.stickerPlacement || 'sidebar';
   const caretRunFrames = variant.assets?.caretRunFrames || pack.manifest.assets?.caretRunFrames || 4;
   const caretSize = variant.assets?.caretSize || pack.manifest.assets?.caretSize || 32;
+  const clickSplash = variant.assets?.clickSplash ?? pack.manifest.assets?.clickSplash ?? null;
 
   return {
     pack,
@@ -816,6 +836,7 @@ export async function resolvePackRuntime(
     caretRunFrames,
     caretSize,
     caretSource: cIdle.source !== 'none' ? cIdle.source : cRun.source,
+    clickSplash: clickSplash && clickSplash.enabled !== false ? clickSplash : null,
     objectUrls
   };
 }

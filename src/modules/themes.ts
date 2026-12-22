@@ -50,6 +50,7 @@ interface ActivePackPrefs {
   showCaretCompanion: boolean;
   useCursor: boolean;
   enableEffects: boolean;
+  enableClickSplash: boolean;
   bgOverride: boolean;
 }
 
@@ -255,6 +256,7 @@ const DEFAULT_PACK_PREFS: ActivePackPrefs = {
   showCaretCompanion: true,
   useCursor: true,
   enableEffects: true,
+  enableClickSplash: true,
   bgOverride: false
 };
 
@@ -268,6 +270,48 @@ html[data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-edit
 html[data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-reader-prose {
   background: color-mix(in srgb, var(--qmx-paper-base, var(--qmx-bg-elevated)) calc(var(--qmx-paper-opacity, 0.84) * 100%), transparent);
   backdrop-filter: blur(var(--qmx-paper-blur, 10px));
+}
+/* At 0% paper opacity, remove card frame/blur cleanly so text floats crystal-clear over wallpaper */
+html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-clear="1"]:not(.qmx-is-portal) .qmx-editor-host .cm-content,
+html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-clear="1"]:not(.qmx-is-portal) .qmx-reader-prose {
+  background: transparent;
+  backdrop-filter: none;
+  border-color: transparent;
+  box-shadow: none !important;
+}
+
+/* Scarlet Devil Mansion Mouse-Click Wine/Crimson Splash Layer (zero overhead when idle) */
+.qmx-click-splash-host {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  overflow: hidden;
+}
+.qmx-splash-burst {
+  position: fixed;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.qmx-splash-ring {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px solid var(--splash-ring, #D6384B);
+  box-sizing: border-box;
+  will-change: transform, opacity;
+}
+.qmx-splash-drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50% 50% 50% 15%;
+  will-change: transform, opacity;
+  box-shadow: 0 1px 4px rgba(115, 10, 26, 0.35);
 }
 
 /* Optional Custom Cursor (strictly keeps I-beam text caret inside editor & inputs!) */
@@ -677,6 +721,111 @@ const themesModule: QmxModule = {
     let sidebarStickerEl: HTMLElement | null = null;
     let emptyStickerEl: HTMLElement | null = null;
     let caretSyncHook: (() => void) | null = null;
+    let splashHostEl: HTMLElement | null = null;
+
+    const spawnClickSplash = (clientX: number, clientY: number) => {
+      if (disposed || !st.pack.activePackId || !st.pack.enableClickSplash) return;
+      const spec = activeRuntime?.clickSplash;
+      if (!spec) return;
+      if (document.documentElement.classList.contains('qmx-is-portal')) return;
+      if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        return;
+      }
+
+      if (!splashHostEl || !splashHostEl.isConnected) {
+        splashHostEl = document.createElement('div');
+        splashHostEl.className = 'qmx-click-splash-host';
+        splashHostEl.setAttribute('data-qmx-click-splash', '1');
+        splashHostEl.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(splashHostEl);
+      }
+
+      // Cap concurrent bursts to avoid DOM buildup on rapid clicking
+      while (splashHostEl.childElementCount >= 5) {
+        splashHostEl.firstElementChild?.remove();
+      }
+
+      const palette =
+        spec.colors && spec.colors.length
+          ? spec.colors
+          : ['#D6384B', '#9E1428', '#F2526B', '#730A1A', '#E8B858'];
+
+      const burst = document.createElement('div');
+      burst.className = 'qmx-splash-burst';
+      burst.style.left = `${clientX}px`;
+      burst.style.top = `${clientY}px`;
+
+      // 1. Subtle crimson wine ripple ring
+      const ring = document.createElement('span');
+      ring.className = 'qmx-splash-ring';
+      ring.style.setProperty('--splash-ring', palette[0]);
+      burst.appendChild(ring);
+      if (typeof ring.animate === 'function') {
+        ring.animate(
+          [
+            { transform: 'scale(0.35)', opacity: 0.72 },
+            { transform: 'scale(2.15)', opacity: 0 }
+          ],
+          { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'forwards' }
+        );
+      }
+
+      // 2. 9 organic wine/crimson droplets bursting radially with delicate gravity settle
+      const dropCount = 9;
+      for (let i = 0; i < dropCount; i++) {
+        const drop = document.createElement('span');
+        drop.className = 'qmx-splash-drop';
+        const angle = (Math.PI * 2 * i) / dropCount + (Math.random() - 0.5) * 0.55;
+        const dist = 16 + Math.random() * 28;
+        const dx = Math.cos(angle) * dist;
+        const dy = Math.sin(angle) * dist;
+        const gravityDrop = 8 + Math.random() * 14;
+        const size = i % 3 === 0 ? 5.8 + Math.random() * 1.8 : 3.0 + Math.random() * 2.4;
+        const color = palette[i % palette.length];
+        const rotDeg = (angle * 180) / Math.PI + 135;
+
+        drop.style.width = `${size.toFixed(1)}px`;
+        drop.style.height = `${(size * 1.18).toFixed(1)}px`;
+        drop.style.marginLeft = `${(-size / 2).toFixed(1)}px`;
+        drop.style.marginTop = `${(-size / 2).toFixed(1)}px`;
+        drop.style.background =
+          spec.style === 'wine'
+            ? `radial-gradient(circle at 32% 30%, color-mix(in srgb, ${color} 68%, #fff), ${color} 72%)`
+            : color;
+        burst.appendChild(drop);
+
+        if (typeof drop.animate === 'function') {
+          drop.animate(
+            [
+              { transform: `translate3d(0, 0, 0) rotate(${rotDeg}deg) scale(0.45)`, opacity: 0.94 },
+              {
+                transform: `translate3d(${(dx * 0.82).toFixed(1)}px, ${(dy * 0.82).toFixed(1)}px, 0) rotate(${rotDeg}deg) scale(1.05)`,
+                opacity: 0.88,
+                offset: 0.45
+              },
+              {
+                transform: `translate3d(${dx.toFixed(1)}px, ${(dy + gravityDrop).toFixed(1)}px, 0) rotate(${rotDeg + 12}deg) scale(0.28)`,
+                opacity: 0
+              }
+            ],
+            {
+              duration: 420 + Math.round(Math.random() * 140),
+              easing: 'cubic-bezier(0.18, 0.88, 0.32, 1)',
+              fill: 'forwards'
+            }
+          );
+        }
+      }
+
+      splashHostEl.appendChild(burst);
+      window.setTimeout(() => burst.remove(), 620);
+    };
+
+    const onPointerDownSplash = (e: PointerEvent) => {
+      if (e.button !== 0) return;
+      spawnClickSplash(e.clientX, e.clientY);
+    };
+    window.addEventListener('pointerdown', onPointerDownSplash, { passive: true });
 
     const getCaretCompanionState = () => ({
       enabled: Boolean(st.pack.activePackId && st.pack.showCaretCompanion && activeRuntime?.caretIdleUrl),
@@ -987,10 +1136,17 @@ const themesModule: QmxModule = {
         root.style.setProperty('--qmx-bg-blur', `${hasCustom ? st.bg.blur : 0}px`);
         root.style.setProperty('--qmx-bg-size', fit === 'tile' ? 'auto' : fit);
         root.style.setProperty('--qmx-bg-repeat', fit === 'tile' ? 'repeat' : 'no-repeat');
-        root.style.setProperty('--qmx-paper-opacity', String(st.bg.paperOpacity ?? 0.84));
+        const pOp = st.bg.paperOpacity ?? 0.84;
+        root.style.setProperty('--qmx-paper-opacity', String(pOp));
+        if (pOp <= 0.01) {
+          root.setAttribute('data-qmx-paper-clear', '1');
+        } else {
+          root.removeAttribute('data-qmx-paper-clear');
+        }
       } else {
         root.removeAttribute('data-qmx-has-bg');
         root.removeAttribute('data-qmx-paper-card');
+        root.removeAttribute('data-qmx-paper-clear');
         root.style.setProperty('--qmx-bg-image', 'none');
         root.style.setProperty('--qmx-bg-wash', '1');
         root.style.setProperty('--qmx-bg-blur', '0px');
@@ -1086,8 +1242,14 @@ const themesModule: QmxModule = {
           root.style.setProperty('--qmx-bg-size', fit === 'tile' ? 'auto' : fit);
           root.style.setProperty('--qmx-bg-repeat', fit === 'tile' ? 'repeat' : 'no-repeat');
           root.style.setProperty('--qmx-bg-position', bgSpec?.position || (hasWallpaper ? 'right center' : 'center center'));
-          root.style.setProperty('--qmx-paper-opacity', String(st.bg.paperOpacity ?? 0.84));
-          root.style.setProperty('--qmx-paper-blur', `${bgSpec?.paperBlur ?? 8}px`);
+          const pOp = st.bg.paperOpacity ?? 0.84;
+          root.style.setProperty('--qmx-paper-opacity', String(pOp));
+          root.style.setProperty('--qmx-paper-blur', `${pOp <= 0.01 ? 0 : (bgSpec?.paperBlur ?? 8)}px`);
+          if (pOp <= 0.01) {
+            root.setAttribute('data-qmx-paper-clear', '1');
+          } else {
+            root.removeAttribute('data-qmx-paper-clear');
+          }
           if (bgSpec?.paperBg) {
             root.setAttribute('data-qmx-paper-custom', '1');
             root.style.setProperty('--qmx-paper-base', toSolidBaseColor(bgSpec.paperBg));
@@ -1099,6 +1261,7 @@ const themesModule: QmxModule = {
           root.removeAttribute('data-qmx-has-bg');
           root.removeAttribute('data-qmx-paper-card');
           root.removeAttribute('data-qmx-paper-custom');
+          root.removeAttribute('data-qmx-paper-clear');
           root.style.removeProperty('--qmx-paper-base');
           root.style.removeProperty('--qmx-paper-opacity');
           root.style.removeProperty('--qmx-paper-blur');
@@ -1406,14 +1569,18 @@ const themesModule: QmxModule = {
           <div class="qmx-pack-toggles">
             <div class="qmx-field" style="gap:4px;margin-bottom:2px;">
               <div class="qmx-field-row">
-                <label style="font-size:12px;font-weight:600;color:var(--qmx-ink);">写字区纸面不透明度（透出角色）</label>
+                <label style="font-size:12px;font-weight:600;color:var(--qmx-ink);">写字区纸面不透明度（0% 全透）</label>
                 <span class="qmx-val-badge" data-vpcard-top>${Math.round((st.bg.paperOpacity ?? 0.84) * 100)}%</span>
               </div>
-              <input type="range" class="qmx-range" data-rpcard-top min="0.20" max="0.96" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
+              <input type="range" class="qmx-range" data-rpcard-top min="0" max="1" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
             </div>
             <label class="qmx-pack-toggle-row">
               <span>顶部棱镜细边与保存流光</span>
               <input type="checkbox" data-pack-effects ${st.pack.enableEffects ? 'checked' : ''} />
+            </label>
+            <label class="qmx-pack-toggle-row">
+              <span>点击绯红酒滴四溅特效</span>
+              <input type="checkbox" data-pack-splash ${st.pack.enableClickSplash ? 'checked' : ''} />
             </label>
             <label class="qmx-pack-toggle-row">
               <span>显示角落透明挂件（侧栏左下 / 空文档）</span>
@@ -1607,7 +1774,7 @@ const themesModule: QmxModule = {
                       <label>纯色遮罩浓度（主题色调融合）</label>
                       <span class="qmx-val-badge" data-vwash>${Math.round(st.bg.wash * 100)}%</span>
                     </div>
-                    <input type="range" class="qmx-range" data-rwash min="0.12" max="0.95" step="0.02" value="${st.bg.wash}" />
+                    <input type="range" class="qmx-range" data-rwash min="0" max="1" step="0.02" value="${st.bg.wash}" />
                   </div>
                   ${
                     showBlurSlider
@@ -1641,7 +1808,7 @@ const themesModule: QmxModule = {
                             <label>写字纸面不透明度</label>
                             <span class="qmx-val-badge" data-vpcard>${Math.round((st.bg.paperOpacity ?? 0.84) * 100)}%</span>
                           </div>
-                          <input type="range" class="qmx-range" data-rpcard min="0.20" max="0.96" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
+                          <input type="range" class="qmx-range" data-rpcard min="0" max="1" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
                         </div>`
                       : ''
                   }
@@ -1790,6 +1957,10 @@ const themesModule: QmxModule = {
         st.pack.enableEffects = (e.target as HTMLInputElement).checked;
         applyFast();
         if (st.pack.enableEffects) triggerPrismSweep();
+      });
+      body.querySelector<HTMLInputElement>('[data-pack-splash]')?.addEventListener('change', (e) => {
+        st.pack.enableClickSplash = (e.target as HTMLInputElement).checked;
+        persist();
       });
       body.querySelector<HTMLInputElement>('[data-pack-sticker]')?.addEventListener('change', (e) => {
         st.pack.showSticker = (e.target as HTMLInputElement).checked;
@@ -2203,7 +2374,10 @@ const themesModule: QmxModule = {
       if (sweepTimer) window.clearTimeout(sweepTimer);
       quietObserver?.disconnect();
       document.getElementById('slot-statusRight')?.removeEventListener('click', onStatusClick);
+      window.removeEventListener('pointerdown', onPointerDownSplash);
       window.removeEventListener('keydown', onKeyDown);
+      splashHostEl?.remove();
+      splashHostEl = null;
       clearStickers();
       revokeActiveObjectUrls();
       clearPackCustomVars();
@@ -2215,6 +2389,7 @@ const themesModule: QmxModule = {
       root.removeAttribute('data-qmx-has-bg');
       root.removeAttribute('data-qmx-paper-card');
       root.removeAttribute('data-qmx-paper-custom');
+      root.removeAttribute('data-qmx-paper-clear');
       root.removeAttribute('data-qmx-theme-pack');
       root.removeAttribute('data-qmx-theme-variant');
       root.removeAttribute('data-qmx-pack-effects');
