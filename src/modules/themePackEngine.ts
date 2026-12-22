@@ -24,8 +24,12 @@ export interface ThemePackBgSpec {
   /** CSS background-position, e.g. "right center" for right-biased illustration */
   position?: string;
   paperCard?: boolean;
-  /** Optional translucent paper card color (e.g. "rgba(27, 19, 22, 0.84)") */
+  /** Optional translucent paper card base color (e.g. "#1B1316" or "rgba(27, 19, 22, 0.84)") */
   paperBg?: string;
+  /** Optional default writing paper card opacity (0.20 - 0.98) */
+  paperOpacity?: number;
+  /** Optional frosted-glass backdrop blur in px for paper card (0 - 20) */
+  paperBlur?: number;
 }
 
 export interface ThemePackAssetsSpec {
@@ -540,7 +544,15 @@ function normalizeBgSpec(raw: unknown): ThemePackBgSpec | undefined {
     fit,
     position: typeof b.position === 'string' && b.position.trim() ? b.position.trim() : undefined,
     paperCard: typeof b.paperCard === 'boolean' ? b.paperCard : undefined,
-    paperBg: typeof b.paperBg === 'string' && b.paperBg.trim() ? b.paperBg.trim() : undefined
+    paperBg: typeof b.paperBg === 'string' && b.paperBg.trim() ? b.paperBg.trim() : undefined,
+    paperOpacity:
+      typeof b.paperOpacity === 'number' && Number.isFinite(b.paperOpacity)
+        ? Math.min(0.98, Math.max(0.15, b.paperOpacity))
+        : undefined,
+    paperBlur:
+      typeof b.paperBlur === 'number' && Number.isFinite(b.paperBlur)
+        ? Math.min(20, Math.max(0, b.paperBlur))
+        : undefined
   };
 }
 

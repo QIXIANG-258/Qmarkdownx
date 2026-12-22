@@ -40,6 +40,7 @@ interface BgConfig {
   blur: number;
   fit: 'cover' | 'contain' | 'tile';
   paperCard: boolean;
+  paperOpacity: number;
 }
 
 interface ActivePackPrefs {
@@ -243,7 +244,8 @@ const DEFAULT_BG: BgConfig = {
   wash: 0.76,
   blur: 4,
   fit: 'cover',
-  paperCard: true
+  paperCard: true,
+  paperOpacity: 0.84
 };
 
 const DEFAULT_PACK_PREFS: ActivePackPrefs = {
@@ -258,13 +260,14 @@ const DEFAULT_PACK_PREFS: ActivePackPrefs = {
 
 /** Lazy-loaded Theme Pack v2 Framework CSS (zero bytes in Bare Kernel, cleanly removed on unmount) */
 const THEME_PACK_FRAMEWORK_CSS = `
-/* Background position & custom translucent paper card surface for Theme Pack v2 */
+/* Background position & customizable translucent paper card surface for Theme Pack v2 */
 html[data-qmx-has-bg="1"]:not(.qmx-is-portal) .qmx-bg-layer::before {
   background-position: var(--qmx-bg-position, center center);
 }
-html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-custom="1"]:not(.qmx-is-portal) .qmx-editor-host .cm-content,
-html[data-qmx-has-bg="1"][data-qmx-paper-card="1"][data-qmx-paper-custom="1"]:not(.qmx-is-portal) .qmx-reader-prose {
-  background: var(--qmx-paper-bg);
+html[data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-editor-host .cm-content,
+html[data-qmx-has-bg="1"][data-qmx-paper-card="1"]:not(.qmx-is-portal) .qmx-reader-prose {
+  background: color-mix(in srgb, var(--qmx-paper-base, var(--qmx-bg-elevated)) calc(var(--qmx-paper-opacity, 0.84) * 100%), transparent);
+  backdrop-filter: blur(var(--qmx-paper-blur, 10px));
 }
 
 /* Optional Custom Cursor (strictly keeps I-beam text caret inside editor & inputs!) */
@@ -621,6 +624,13 @@ function escapeCssUrl(src: string): string {
   return src.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n|\r/g, '');
 }
 
+/** Convert optional rgba(r, g, b, a) paperBg into a solid rgb(r, g, b) base so user opacity slider controls alpha cleanly. */
+function toSolidBaseColor(color: string): string {
+  const m = color.trim().match(/^rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*[\d.]+\s*\)$/i);
+  if (m) return `rgb(${m[1]}, ${m[2]}, ${m[3]})`;
+  return color.trim();
+}
+
 const themesModule: QmxModule = {
   manifest: {
     id: 'themes',
@@ -959,7 +969,8 @@ const themesModule: QmxModule = {
     const applySolidBackground = () => {
       const root = document.documentElement;
       root.removeAttribute('data-qmx-paper-custom');
-      root.style.removeProperty('--qmx-paper-bg');
+      root.style.removeProperty('--qmx-paper-base');
+      root.style.removeProperty('--qmx-paper-blur');
       root.style.removeProperty('--qmx-bg-position');
 
       const hasCustom = st.bg.mode === 'custom' && Boolean(st.bg.src.trim());
@@ -976,12 +987,14 @@ const themesModule: QmxModule = {
         root.style.setProperty('--qmx-bg-blur', `${hasCustom ? st.bg.blur : 0}px`);
         root.style.setProperty('--qmx-bg-size', fit === 'tile' ? 'auto' : fit);
         root.style.setProperty('--qmx-bg-repeat', fit === 'tile' ? 'repeat' : 'no-repeat');
+        root.style.setProperty('--qmx-paper-opacity', String(st.bg.paperOpacity ?? 0.84));
       } else {
         root.removeAttribute('data-qmx-has-bg');
         root.removeAttribute('data-qmx-paper-card');
         root.style.setProperty('--qmx-bg-image', 'none');
         root.style.setProperty('--qmx-bg-wash', '1');
         root.style.setProperty('--qmx-bg-blur', '0px');
+        root.style.removeProperty('--qmx-paper-opacity');
       }
     };
 
@@ -1058,6 +1071,7 @@ const themesModule: QmxModule = {
           st.bg.blur = bgSpec?.blur ?? 0;
           st.bg.fit = bgSpec?.fit ?? 'cover';
           st.bg.paperCard = bgSpec?.paperCard ?? true;
+          st.bg.paperOpacity = bgSpec?.paperOpacity ?? (variant.isDark ? 0.84 : 0.88);
         }
         const hasWallpaper = Boolean(runtime.wallpaperUrl);
         const hasFallback = Boolean(bgSpec?.fallbackImage);
@@ -1072,18 +1086,22 @@ const themesModule: QmxModule = {
           root.style.setProperty('--qmx-bg-size', fit === 'tile' ? 'auto' : fit);
           root.style.setProperty('--qmx-bg-repeat', fit === 'tile' ? 'repeat' : 'no-repeat');
           root.style.setProperty('--qmx-bg-position', bgSpec?.position || (hasWallpaper ? 'right center' : 'center center'));
+          root.style.setProperty('--qmx-paper-opacity', String(st.bg.paperOpacity ?? 0.84));
+          root.style.setProperty('--qmx-paper-blur', `${bgSpec?.paperBlur ?? 8}px`);
           if (bgSpec?.paperBg) {
             root.setAttribute('data-qmx-paper-custom', '1');
-            root.style.setProperty('--qmx-paper-bg', bgSpec.paperBg);
+            root.style.setProperty('--qmx-paper-base', toSolidBaseColor(bgSpec.paperBg));
           } else {
             root.removeAttribute('data-qmx-paper-custom');
-            root.style.removeProperty('--qmx-paper-bg');
+            root.style.removeProperty('--qmx-paper-base');
           }
         } else {
           root.removeAttribute('data-qmx-has-bg');
           root.removeAttribute('data-qmx-paper-card');
           root.removeAttribute('data-qmx-paper-custom');
-          root.style.removeProperty('--qmx-paper-bg');
+          root.style.removeProperty('--qmx-paper-base');
+          root.style.removeProperty('--qmx-paper-opacity');
+          root.style.removeProperty('--qmx-paper-blur');
           root.style.removeProperty('--qmx-bg-position');
           root.style.setProperty('--qmx-bg-image', 'none');
           root.style.setProperty('--qmx-bg-wash', '1');
@@ -1386,6 +1404,13 @@ const themesModule: QmxModule = {
           }
 
           <div class="qmx-pack-toggles">
+            <div class="qmx-field" style="gap:4px;margin-bottom:2px;">
+              <div class="qmx-field-row">
+                <label style="font-size:12px;font-weight:600;color:var(--qmx-ink);">写字区纸面不透明度（透出角色）</label>
+                <span class="qmx-val-badge" data-vpcard-top>${Math.round((st.bg.paperOpacity ?? 0.84) * 100)}%</span>
+              </div>
+              <input type="range" class="qmx-range" data-rpcard-top min="0.20" max="0.96" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
+            </div>
             <label class="qmx-pack-toggle-row">
               <span>顶部棱镜细边与保存流光</span>
               <input type="checkbox" data-pack-effects ${st.pack.enableEffects ? 'checked' : ''} />
@@ -1609,6 +1634,17 @@ const themesModule: QmxModule = {
                     <span style="font-size:12px;font-weight:500;">居中纸面衬底（提升背景图上的文字清晰度）</span>
                     <input type="checkbox" data-bg-card ${st.bg.paperCard ? 'checked' : ''} />
                   </label>
+                  ${
+                    st.bg.paperCard
+                      ? `<div class="qmx-field">
+                          <div class="qmx-field-row">
+                            <label>写字纸面不透明度</label>
+                            <span class="qmx-val-badge" data-vpcard>${Math.round((st.bg.paperOpacity ?? 0.84) * 100)}%</span>
+                          </div>
+                          <input type="range" class="qmx-range" data-rpcard min="0.20" max="0.96" step="0.02" value="${st.bg.paperOpacity ?? 0.84}" />
+                        </div>`
+                      : ''
+                  }
                 </div>`
               : ''
           }
@@ -2001,7 +2037,27 @@ const themesModule: QmxModule = {
       body.querySelector<HTMLInputElement>('[data-bg-card]')?.addEventListener('change', (e) => {
         st.bg.paperCard = (e.target as HTMLInputElement).checked;
         applyFast();
+        renderPanel();
       });
+
+      const syncPaperOpacitySliders = (val: number) => {
+        st.bg.paperOpacity = val;
+        if (!st.bg.paperCard) st.bg.paperCard = true;
+        const pct = `${Math.round(val * 100)}%`;
+        const v1 = body.querySelector('[data-vpcard]') as HTMLElement | null;
+        const v2 = body.querySelector('[data-vpcard-top]') as HTMLElement | null;
+        const r1 = body.querySelector('[data-rpcard]') as HTMLInputElement | null;
+        const r2 = body.querySelector('[data-rpcard-top]') as HTMLInputElement | null;
+        if (v1) v1.textContent = pct;
+        if (v2) v2.textContent = pct;
+        if (r1 && Number(r1.value) !== val) r1.value = String(val);
+        if (r2 && Number(r2.value) !== val) r2.value = String(val);
+        applyFast();
+      };
+      const pcardRange = body.querySelector('[data-rpcard]') as HTMLInputElement | null;
+      pcardRange?.addEventListener('input', () => syncPaperOpacitySliders(Number(pcardRange.value)));
+      const pcardTopRange = body.querySelector('[data-rpcard-top]') as HTMLInputElement | null;
+      pcardTopRange?.addEventListener('input', () => syncPaperOpacitySliders(Number(pcardTopRange.value)));
 
       const washRange = body.querySelector('[data-rwash]') as HTMLInputElement | null;
       const washVal = body.querySelector('[data-vwash]') as HTMLElement | null;
@@ -2178,7 +2234,9 @@ const themesModule: QmxModule = {
       root.style.removeProperty('--qmx-bg-size');
       root.style.removeProperty('--qmx-bg-repeat');
       root.style.removeProperty('--qmx-bg-position');
-      root.style.removeProperty('--qmx-paper-bg');
+      root.style.removeProperty('--qmx-paper-base');
+      root.style.removeProperty('--qmx-paper-opacity');
+      root.style.removeProperty('--qmx-paper-blur');
       root.style.removeProperty('--qmx-pack-cursor');
       root.style.removeProperty('--qmx-pack-cursor-pointer');
     };
