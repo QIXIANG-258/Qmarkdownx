@@ -17,7 +17,7 @@
     "cursorHotspot": [4, 4],
     "caretIdle": "./caret-idle.webp",
     "caretRun": "./caret-run.webp",
-    "caretRunFrames": 4,
+    "caretRunFrames": 8,
     "caretSize": 32
   },
   "variants": {

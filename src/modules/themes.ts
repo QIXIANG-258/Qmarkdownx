@@ -381,7 +381,10 @@ html[data-qmx-pack-cursor="1"]:not(.qmx-is-portal) label {
 .qmx-caret-companion[data-state="run"][data-has-run="1"] .qmx-caret-sprite {
   background-image: var(--qmx-caret-run);
   background-size: calc(var(--qmx-caret-size, 32px) * var(--qmx-caret-frames, 4)) var(--qmx-caret-size, 32px);
-  animation: qmx-caret-run-strip 0.34s steps(var(--qmx-caret-frames, 4), end) infinite;
+  animation-name: qmx-caret-run-strip;
+  animation-duration: var(--qmx-caret-dur, 0.42s);
+  animation-timing-function: steps(var(--qmx-caret-frames, 4), end);
+  animation-iteration-count: infinite;
 }
 .qmx-caret-companion[data-state="run"][data-has-run="0"] .qmx-caret-sprite {
   animation: qmx-caret-fallback-hop 0.28s ease-in-out infinite;
@@ -722,6 +725,7 @@ const themesModule: QmxModule = {
           const safeIdle = escapeCssUrl(cfg.idleUrl);
           this.wrap.style.setProperty('--qmx-caret-size', `${cfg.size}px`);
           this.wrap.style.setProperty('--qmx-caret-frames', String(cfg.runFrames));
+          this.wrap.style.setProperty('--qmx-caret-dur', `${Math.max(0.28, cfg.runFrames * 0.062).toFixed(3)}s`);
           this.wrap.style.setProperty('--qmx-caret-idle', `url("${safeIdle}")`);
           if (cfg.runUrl) {
             this.wrap.style.setProperty('--qmx-caret-run', `url("${escapeCssUrl(cfg.runUrl)}")`);
