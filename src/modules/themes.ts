@@ -50,6 +50,7 @@ interface ActivePackPrefs {
   showCaretCompanion: boolean;
   useCursor: boolean;
   enableEffects: boolean;
+  showOrnaments: boolean;
   enableClickSplash: boolean;
   bgOverride: boolean;
 }
@@ -256,6 +257,7 @@ const DEFAULT_PACK_PREFS: ActivePackPrefs = {
   showCaretCompanion: true,
   useCursor: true,
   enableEffects: true,
+  showOrnaments: true,
   enableClickSplash: true,
   bgOverride: false
 };
@@ -1183,6 +1185,7 @@ const themesModule: QmxModule = {
       root.removeAttribute('data-qmx-theme-pack');
       root.removeAttribute('data-qmx-theme-variant');
       root.removeAttribute('data-qmx-pack-effects');
+      root.removeAttribute('data-qmx-pack-ornaments');
       root.removeAttribute('data-qmx-pack-cursor');
       root.removeAttribute('data-qmx-prism-sweep');
       root.style.removeProperty('--qmx-pack-cursor');
@@ -1213,6 +1216,7 @@ const themesModule: QmxModule = {
       root.setAttribute('data-qmx-theme-variant', variantKey);
       root.setAttribute('data-qmx-dark', variant.isDark ? '1' : '0');
       root.setAttribute('data-qmx-pack-effects', st.pack.enableEffects ? '1' : '0');
+      root.setAttribute('data-qmx-pack-ornaments', st.pack.showOrnaments ? '1' : '0');
 
       applyTokens(variant.tokens);
       applyTypography(variant.fontBody, variant.fontHeading);
@@ -1577,6 +1581,10 @@ const themesModule: QmxModule = {
             <label class="qmx-pack-toggle-row">
               <span>顶部棱镜细边与保存流光</span>
               <input type="checkbox" data-pack-effects ${st.pack.enableEffects ? 'checked' : ''} />
+            </label>
+            <label class="qmx-pack-toggle-row">
+              <span>条框暗纹与维多利亚角花细饰</span>
+              <input type="checkbox" data-pack-ornaments ${st.pack.showOrnaments ? 'checked' : ''} />
             </label>
             <label class="qmx-pack-toggle-row">
               <span>点击绯红酒滴四溅特效</span>
@@ -1957,6 +1965,10 @@ const themesModule: QmxModule = {
         st.pack.enableEffects = (e.target as HTMLInputElement).checked;
         applyFast();
         if (st.pack.enableEffects) triggerPrismSweep();
+      });
+      body.querySelector<HTMLInputElement>('[data-pack-ornaments]')?.addEventListener('change', (e) => {
+        st.pack.showOrnaments = (e.target as HTMLInputElement).checked;
+        applyFast();
       });
       body.querySelector<HTMLInputElement>('[data-pack-splash]')?.addEventListener('change', (e) => {
         st.pack.enableClickSplash = (e.target as HTMLInputElement).checked;
@@ -2393,6 +2405,7 @@ const themesModule: QmxModule = {
       root.removeAttribute('data-qmx-theme-pack');
       root.removeAttribute('data-qmx-theme-variant');
       root.removeAttribute('data-qmx-pack-effects');
+      root.removeAttribute('data-qmx-pack-ornaments');
       root.removeAttribute('data-qmx-pack-cursor');
       root.removeAttribute('data-qmx-prism-sweep');
 

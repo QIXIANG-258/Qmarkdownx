@@ -718,32 +718,36 @@ function rewritePackCssUrls(
   objectUrls: string[]
 ): string {
   if (!cssText) return '';
-  return cssText.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (full, _q, rawRef: string) => {
-    const ref = rawRef.trim();
-    if (
-      !ref ||
-      ref.startsWith('data:') ||
-      ref.startsWith('blob:') ||
-      ref.startsWith('#') ||
-      ref.startsWith('/') ||
-      /^https?:\/\//i.test(ref)
-    ) {
+  return cssText.replace(
+    /url\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|([^)'"\s]+))\s*\)/gi,
+    (full, dq?: string, sq?: string, uq?: string) => {
+      const ref = (dq ?? sq ?? uq ?? '').trim();
+      if (
+        !ref ||
+        ref.startsWith('data:') ||
+        ref.startsWith('blob:') ||
+        ref.startsWith('#') ||
+        ref.startsWith('%23') ||
+        ref.startsWith('/') ||
+        /^https?:\/\//i.test(ref)
+      ) {
+        return full;
+      }
+      const rel = normalizeRelativePath(ref);
+      if (!rel) return full;
+      if (pack.source === 'imported' && pack.storedAssets) {
+        const blob = pack.storedAssets[rel];
+        if (!blob) return 'none';
+        const u = URL.createObjectURL(blob);
+        objectUrls.push(u);
+        return `url("${u}")`;
+      }
+      if (pack.baseUrl) {
+        return `url("${pack.baseUrl}${rel}")`;
+      }
       return full;
     }
-    const rel = normalizeRelativePath(ref);
-    if (!rel) return full;
-    if (pack.source === 'imported' && pack.storedAssets) {
-      const blob = pack.storedAssets[rel];
-      if (!blob) return 'none';
-      const u = URL.createObjectURL(blob);
-      objectUrls.push(u);
-      return `url("${u}")`;
-    }
-    if (pack.baseUrl) {
-      return `url("${pack.baseUrl}${rel}")`;
-    }
-    return full;
-  });
+  );
 }
 
 export async function resolvePackRuntime(

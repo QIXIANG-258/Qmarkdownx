@@ -27,11 +27,33 @@ const statsModule: QmxModule = {
   },
   setup(ctx) {
     const leftEl = document.createElement('span');
+    leftEl.className = 'qmx-stat-summary';
+    const wordsEl = document.createElement('span');
+    wordsEl.className = 'qmx-stat-item';
+    const sep1 = document.createElement('span');
+    sep1.className = 'qmx-stat-sep';
+    sep1.setAttribute('data-sep', '1');
+    sep1.setAttribute('aria-hidden', 'true');
+    sep1.textContent = ' · ';
+    const linesEl = document.createElement('span');
+    linesEl.className = 'qmx-stat-item';
+    const sep2 = document.createElement('span');
+    sep2.className = 'qmx-stat-sep';
+    sep2.setAttribute('data-sep', '2');
+    sep2.setAttribute('aria-hidden', 'true');
+    sep2.textContent = ' · ';
+    const minsEl = document.createElement('span');
+    minsEl.className = 'qmx-stat-item';
+    leftEl.append(wordsEl, sep1, linesEl, sep2, minsEl);
+
     const rightEl = document.createElement('span');
+    rightEl.className = 'qmx-stat-cursor';
 
     const paintStats = () => {
       const s = countDoc(ctx.getMarkdown());
-      leftEl.textContent = `${s.words} 字 · ${s.lines} 行 · 约 ${s.minutes} 分钟阅读`;
+      wordsEl.textContent = `${s.words} 字`;
+      linesEl.textContent = `${s.lines} 行`;
+      minsEl.textContent = `约 ${s.minutes} 分钟阅读`;
     };
     const paintCursor = (c: { line: number; col: number }) => {
       rightEl.textContent = `Ln ${c.line}, Col ${c.col}`;
