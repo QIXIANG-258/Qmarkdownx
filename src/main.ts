@@ -27,16 +27,47 @@ function updateDocumentTitle(route: AppRoute): void {
   }
 }
 
+function resolveInitialEditorDark(cameFromDarkPortal: boolean): boolean {
+  try {
+    const raw = localStorage.getItem('qmarkdownx:mod:themes:state');
+    if (raw) {
+      const saved = JSON.parse(raw) as {
+        themeId?: string;
+        pack?: { activePackId?: string | null; variant?: string };
+      };
+      if (saved.pack?.activePackId) {
+        return saved.pack.variant !== 'light';
+      }
+      if (saved.themeId) {
+        return saved.themeId === 'ink-night';
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  const prefersDark =
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const intent = cameFromDarkPortal || prefersDark;
+  try {
+    sessionStorage.setItem('qmx:initial-dark-intent', intent ? '1' : '0');
+  } catch {
+    // ignore
+  }
+  return intent;
+}
+
 async function applyRoute(route: AppRoute): Promise<void> {
   const portalEl = document.getElementById('portal-root');
   const appEl = document.getElementById('app');
   if (!portalEl || !appEl) return;
 
   if (route === 'editor') {
+    const cameFromDarkPortal = document.documentElement.hasAttribute('data-portal-dark');
+    const wantDark = resolveInitialEditorDark(cameFromDarkPortal);
     document.documentElement.classList.remove('qmx-is-portal');
     document.body.classList.remove('qmx-is-portal');
     document.documentElement.removeAttribute('data-portal-dark');
-    document.documentElement.removeAttribute('data-theme');
+    document.documentElement.setAttribute('data-theme', wantDark ? 'dark' : 'light');
     portalEl.hidden = true;
     appEl.hidden = false;
 

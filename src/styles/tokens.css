@@ -47,3 +47,26 @@
   --qmx-radius: 8px;
   --qmx-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+/* 基础暗色令牌：保障从暗色官网切入 /editor、以及 0 模块裸核暗色模式全程零闪白 */
+html[data-theme="dark"] {
+  --qmx-bg: #151817;
+  --qmx-bg-surface: #1c201e;
+  --qmx-bg-elevated: #232826;
+  --qmx-bg-code: #1e2421;
+  --qmx-ink: #e7e3da;
+  --qmx-ink-muted: #a2aba5;
+  --qmx-ink-faint: #6c7570;
+  --qmx-accent: #6dc4a2;
+  --qmx-accent-soft: rgba(109, 196, 162, 0.14);
+  --qmx-border: rgba(231, 227, 218, 0.10);
+  --qmx-border-strong: rgba(231, 227, 218, 0.22);
+  --qmx-selection: rgba(109, 196, 162, 0.24);
+  --qmx-quote-bar: #6dc4a2;
+  --qmx-quote-bg: rgba(109, 196, 162, 0.07);
+  --qmx-syntax-muted: #5b6660;
+  --qmx-syn-str: #e2a478;
+  --qmx-syn-num: #89b4e8;
+  --qmx-syn-prop: #7cc4b4;
+  --qmx-syn-fn: #c49be0;
+}

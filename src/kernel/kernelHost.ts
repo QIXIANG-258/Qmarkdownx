@@ -120,7 +120,7 @@ const SYNTAX_HINT_SECTIONS: Array<{
 ];
 
 export class QmarkdownxKernel {
-  readonly version = '0.3.3';
+  readonly version = '0.4.0';
   readonly safeMode: boolean;
 
   private rootEl: HTMLElement;

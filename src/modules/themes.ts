@@ -703,8 +703,18 @@ const themesModule: QmxModule = {
   },
   setup(ctx) {
     const saved = ctx.storage.get<Partial<SavedState>>('state', {});
+    let initialDarkIntent = false;
+    try {
+      initialDarkIntent = sessionStorage.getItem('qmx:initial-dark-intent') === '1';
+    } catch {
+      // ignore
+    }
+    const sysPrefersDark =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const defaultThemeId = initialDarkIntent || sysPrefersDark ? 'ink-night' : 'paper';
+
     const st: SavedState = {
-      themeId: saved.themeId || 'paper',
+      themeId: saved.themeId || defaultThemeId,
       fontPreset: saved.fontPreset || 'maple',
       monoPreset: saved.monoPreset || 'maple',
       customFont: saved.customFont || '',

@@ -195,7 +195,7 @@ export function renderPortal(
         <a class="qp-brand" href="/" data-qp-nav="/">
           <span class="qp-brand-mark">${BRAND_MARK_SVG}</span>
           <span>Qmarkdownx</span>
-          <span class="qp-ver">v0.3.3</span>
+          <span class="qp-ver">v0.4.0</span>
         </a>
         <nav class="qp-nav-links" aria-label="主导航">
           <a class="qp-nav-link${page === 'home' ? ' is-active' : ''}" href="/" data-qp-nav="/">产品概览</a>
@@ -226,7 +226,7 @@ export function renderPortal(
             <h3>产品</h3>
             <ul>
               <li><a href="/editor" data-qp-nav="/editor">Web 在线编辑器</a></li>
-              <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.3.3)</a></li>
+              <li><a href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">Windows 桌面端 (v0.4.0)</a></li>
               <li><a href="/editor?safe=1" data-qp-nav="/editor?safe=1">纯裸核安全模式</a></li>
             </ul>
           </div>
@@ -695,7 +695,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
         <div class="qp-hero-center">
           <a class="qp-release-pill" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">
             <span class="qp-pill-dot" aria-hidden="true"></span>
-            <span>v0.3.3 现已发布 · 自定义字体工坊与零打扰签名更新</span>
+            <span>v0.4.0 现已发布 · Theme Pack v2.5 主题框架与芙兰双态范例</span>
             ${ICONS.arrowRight}
           </a>
           <h1>本体是一张安静的纸，<br/>其余能力皆可插拔。</h1>
@@ -914,7 +914,7 @@ function buildHomeHtml(hasEditorMounted: boolean): string {
             <div class="qp-ed-foot">
               <a class="qp-btn qp-btn-primary" href="https://github.com/QIXIANG-258/Qmarkdownx/releases/latest" target="_blank" rel="noopener">
                 ${ICONS.download}
-                <span>下载桌面端 (v0.3.3)</span>
+                <span>下载桌面端 (v0.4.0)</span>
               </a>
               <a class="qp-text-link" href="/guide#g-fim" data-qp-nav="/guide#g-fim">
                 <span>本地 AI 指南</span>${ICONS.arrowRight}
@@ -961,6 +961,27 @@ function renderCodeBlock(lang: string, code: string): string {
 
 function buildGuideHtml(): string {
   const ollamaCode = `ollama create qmarkdownx-fim -f Modelfile\n$env:OLLAMA_ORIGINS="*"; ollama serve`;
+  const themePackCode = `{
+  "schemaVersion": 2,
+  "id": "mist-studio",
+  "name": "雾青书房",
+  "author": "YourName",
+  "version": "1.0.0",
+  "description": "一张壁纸 + 声明式色板与极简角花，零手写 CSS",
+  "defaultVariant": "dark",
+  "effects": {
+    "topBar": { "enabled": true, "colors": ["#38BDF8", "#6DC4A2", "#E8B858"] }
+  },
+  "variants": {
+    "dark": {
+      "label": "夜色",
+      "isDark": true,
+      "tokens": { "bg": "#111618", "ink": "#E6ECEB", "accent": "#6DC4A2" },
+      "bg": { "wallpaper": "./wallpaper-dark.webp", "paperOpacity": 0.82 },
+      "ornaments": { "preset": "minimal-frame", "primary": "#6DC4A2" }
+    }
+  }
+}`;
   const sdkCode = `export default {
   manifest: {
     id: 'insert-date',
@@ -988,10 +1009,10 @@ function buildGuideHtml(): string {
             <li><a href="#g-start">2. 快速开始与装配方案</a></li>
             <li><a href="#g-shortcuts">3. 视图切换与快捷键</a></li>
             <li><a href="#g-modules">4. 14 个官方模块清册</a></li>
-            <li><a href="#g-theme">5. 主题、背景图与字体</a></li>
+            <li><a href="#g-theme">5. 主题包框架、背景与字体</a></li>
             <li><a href="#g-fim">6. FIM 语法补全配置</a></li>
             <li><a href="#g-images">7. 图片防裂图与导出</a></li>
-            <li><a href="#g-sdk">8. 第三方扩展与安全模式</a></li>
+            <li><a href="#g-sdk">8. 10 分钟写主题包与扩展模块</a></li>
           </ul>
         </aside>
 
@@ -1078,13 +1099,18 @@ function buildGuideHtml(): string {
           </section>
 
           <section class="qp-guide-sec" id="g-theme">
-            <h2>5. 主题、自定义背景图与开源字体</h2>
+            <h2>5. 主题包框架（Theme Pack v2.5）、背景图与字体</h2>
             <p>开启「主题、背景与字体」模块后，点击顶栏调色盘图标打开定制面板：</p>
+            <h3>Theme Pack v2.5 与「芙兰朵露 · 红魔馆」官方示范包</h3>
+            <ul>
+              <li><strong>声明式 5 层能力栈</strong>：一份 <code>theme.json</code> 即可驱动双态色板、CM6/阅读双模式 Markdown 语义高亮、分明暗壁纸与 <code>0%–100%</code> 写字纸面不透明度（拉到 <code>0%</code> 自动去框全透）、<strong>4 套零外链 SVG 条框纹理预设</strong>（哥特维多利亚 / 极简画廊 / 赛博 HUD / 东方宣纸）、顶部流光边、4 套点击粒子特效与光标伴行像素小人。</li>
+              <li><strong>官方双态示范包</strong>：内置「芙兰朵露 · 红魔馆」示范主题包（月夜阳台暗色 / 晨雾玫瑰园浅色、哥特角花与暗纹、8 帧光标奔跑小人、红酒点击飞溅），未选中时 0 KB 流量与内存开销。</li>
+              <li><strong>离线分享与安全隔离</strong>：支持拖入本地文件夹或 <code>.zip</code> 离线包（纯前端解压存 IndexedDB），所有色值强制 <code>#RRGGBB</code> 消毒且作用域严格限定在编辑器内。</li>
+            </ul>
             <h3>纯色主题 × 自定义背景图</h3>
             <ul>
-              <li><strong>4 套纯色底盘</strong>：素纸 Paper、墨夜 Ink Night、报刊 Newsprint、冷灰 Slate，支持 JSON 主题包导入与导出。</li>
-              <li><strong>背景图层</strong>：内置手账点阵 / 方格稿纸 / 柔光晕染三款零外链纹理，亦支持上传本地图片（自动压缩为轻量 WebP 持久保存）或粘贴图片直链。</li>
-              <li><strong>实时融合调节</strong>：可调纯色遮罩浓度（切换亮/暗纯色时背景同步变色调和）、背景模糊度、铺满/完整/平铺，以及「居中纸面衬底」保障文字对比度。</li>
+              <li><strong>4 套纯色底盘</strong>：素纸 Paper、墨夜 Ink Night、报刊 Newsprint、冷灰 Slate（首次从暗色官网或系统暗色模式进入会自动沿用墨夜，避免闪白）。</li>
+              <li><strong>背景图层</strong>：内置手账点阵 / 方格稿纸 / 柔光晕染三款零外链纹理，亦支持上传本地图片（自动压缩为轻量 WebP 持久保存）或粘贴图片直链，实时调节遮罩浓度、模糊度与纸面透明度。</li>
             </ul>
             <h3>四款自托管开源字体与「自定义字体工坊」独立模块</h3>
             <p>内置四款字体全部采用精简 WOFF2 自托管打包（Web 与桌面端离线可用，未选中字体零流量消耗），默认搭载 <strong>Maple Mono</strong>，同时提供 <strong>JetBrains Mono</strong>、<strong>Geist Mono</strong>、<strong>Iosevka</strong>。如需进阶定制，可在模块中心开启独立的<strong>「自定义字体工坊」</strong>套件：支持拖入离线 <code>.ttf / .otf / .woff2 / .woff</code> 字体文件（存入本机 IndexedDB 持久生效）、正文/标题/代码等宽三轨独立配字、一键扫描本机已装字体、挂载在线字体 CSS 样式表，以及标题字重、防合成伪加粗与等宽数字微调。</p>
@@ -1123,9 +1149,16 @@ function buildGuideHtml(): string {
           </section>
 
           <section class="qp-guide-sec" id="g-sdk">
-            <h2>8. 第三方模块开发与安全模式</h2>
-            <p>任何导出 <code>manifest</code> 与 <code>setup(ctx)</code> 的标准 ES Module，均可在「模块中心 → 第三方扩展」通过本地文件、远程 URL 或代码粘贴热加载：</p>
+            <h2>8. 10 分钟编写一个主题包或懒加载模块</h2>
+            <h3>路线 A：零手写 CSS 制作一个 Theme Pack v2.5 主题包</h3>
+            <p>新建一个文件夹，放入 <code>theme.json</code> 与可选壁纸（<code>wallpaper-dark.webp</code> / <code>wallpaper-light.webp</code> / <code>sticker.webp</code> / <code>caret-run.webp</code>），打成 <code>.zip</code> 后在编辑器顶栏「调色盘 → 导入主题包」即可一键安装并分享：</p>
+            ${renderCodeBlock('JSON · theme.json (Theme Pack v2.5)', themePackCode)}
+            <p>完整字段、4 套内置条框预设（<code>gothic-victorian</code> / <code>minimal-frame</code> / <code>cyber-hud</code> / <code>washi-ink</code>）与点击粒子规范见仓库 <a href="https://github.com/QIXIANG-258/Qmarkdownx/blob/main/docs/THEME_FRAMEWORK.md" target="_blank" rel="noopener"><code>docs/THEME_FRAMEWORK.md</code></a>。</p>
+
+            <h3>路线 B：20 行代码写一个可热卸载的 ES Module 扩展</h3>
+            <p>任何导出 <code>manifest</code> 与 <code>setup(ctx)</code> 的标准 ES Module，均可在「模块中心 → 第三方扩展」通过本地 <code>.js/.mjs</code>、远程 URL 或代码粘贴热加载，并支持用 <code>settingsSchema</code> 自动生成可视化设置项：</p>
             ${renderCodeBlock('JavaScript · ES Module', sdkCode)}
+            <p>完整上下文 API（<code>ctx.addEditorExtension</code>、<code>ctx.registerSidebarPanel</code>、<code>ctx.registerCommand</code>、<code>ctx.storage</code> 等）与脚手架范例见 <a href="https://github.com/QIXIANG-258/Qmarkdownx/blob/main/docs/MODULE_SDK.md" target="_blank" rel="noopener"><code>docs/MODULE_SDK.md</code></a>。</p>
             <div class="qp-callout">
               <strong>安全与恢复：</strong>安装远程/粘贴脚本前会弹出权限确认；若第三方脚本异常，访问 <code>/editor?safe=1</code> 即可跳过全部模块进入纯裸核安全模式。
             </div>
